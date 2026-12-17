@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Ship Only Drifts With the Engine Off | Matt Edmondson</title>
+  <meta name="description" content="A 122 line six degree of freedom flight model from 2011. Rotation on the ship's own axes, a throttle that holds its position instead of springing back, exponentially damped inertia, and one assignment that switches the inertia back out whenever the engine is running." />
+  <link rel="canonical" href="https://matthewedmondson.com/blog/the-ship-only-drifts-with-the-engine-off/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="The Ship Only Drifts With the Engine Off | Matt Edmondson" />
+  <meta property="og:description" content="A 122 line six degree of freedom flight model from 2011. Rotation on the ship's own axes, a throttle that holds its position instead of springing back, exponentially damped inertia, and one assignment that switches the inertia back out whenever the engine is running." />
+  <meta property="og:url" content="https://matthewedmondson.com/blog/the-ship-only-drifts-with-the-engine-off/" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Catppuccin Macchiato */
+      --ctp-mauve: #c6a0f6;
+      --ctp-blue: #8aadf4;
+      --ctp-sapphire: #7dc4e4;
+      --ctp-sky: #91d7e3;
+      --ctp-green: #a6da95;
+      --ctp-peach: #f5a97f;
+      --ctp-red: #ed8796;
+      --ctp-yellow: #eed49f;
+      --ctp-lavender: #b7bdf8;
+      --ctp-text: #cad3f5;
+      --ctp-subtext1: #b8c0e0;
+      --ctp-subtext0: #a5adcb;
+      --ctp-overlay1: #8087a2;
+      --ctp-overlay0: #6e738d;
+      --ctp-surface1: #494d64;
+      --ctp-surface0: #363a4f;
+      --ctp-base: #24273a;
+      --ctp-mantle: #1e2030;
+      --ctp-crust: #181926;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--ctp-base);
+      color: var(--ctp-text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(60rem 40rem at 80% -10%, rgba(198, 160, 246, 0.10), transparent 60%),
+        radial-gradient(50rem 40rem at -10% 10%, rgba(138, 173, 244, 0.10), transparent 55%);
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: clamp(3rem, 8vw, 6rem) 1.5rem 2rem;
+    }
+
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin-bottom: 0.9rem;
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 7vw, 3.4rem);
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ctp-lavender);
+      margin-bottom: 0.6rem;
+    }
+
+    .tagline {
+      font-size: 1.15rem;
+      color: var(--ctp-subtext1);
+      margin-bottom: 1.5rem;
+    }
+
+    .tagline .dot { color: var(--ctp-overlay0); padding: 0 0.4rem; }
+
+    section { margin-bottom: 2rem; }
+
+    h2 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--ctp-sapphire);
+      margin-bottom: 0.5rem;
+    }
+
+    p { color: var(--ctp-subtext1); margin-bottom: 1rem; }
+    p:last-child { margin-bottom: 0; }
+
+    a { color: var(--ctp-sapphire); text-decoration: none; transition: color 0.2s; }
+    a:hover { color: var(--ctp-sky); }
+
+    .intro p { color: var(--ctp-text); }
+
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .links a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 1.1rem;
+      border: 1px solid var(--ctp-surface1);
+      border-radius: 8px;
+      color: var(--ctp-text);
+      font-size: 0.92rem;
+      font-weight: 500;
+      background-color: var(--ctp-surface0);
+      transition: border-color 0.2s, transform 0.2s, color 0.2s;
+    }
+
+    .links a:hover {
+      border-color: var(--ctp-lavender);
+      color: var(--ctp-text);
+      transform: translateY(-2px);
+    }
+
+    .links a.primary {
+      background-color: var(--ctp-lavender);
+      border-color: var(--ctp-lavender);
+      color: var(--ctp-crust);
+      font-weight: 600;
+    }
+
+    .links a.primary:hover { background-color: var(--ctp-blue); border-color: var(--ctp-blue); }
+
+    footer {
+      max-width: 720px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 2rem 1.5rem 3rem;
+      border-top: 1px solid var(--ctp-surface0);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .note {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--ctp-overlay0);
+    }
+
+    .note .blink { color: var(--ctp-green); }
+
+    .copy { font-size: 0.8rem; color: var(--ctp-overlay0); }
+  
+    .breadcrumb { margin-bottom: 2rem; font-size: 0.9rem; }
+    .breadcrumb a { color: var(--ctp-overlay1); }
+    .breadcrumb a:hover { color: var(--ctp-sapphire); }
+
+    article h1 { margin-bottom: 0.3em; }
+    article h2 {
+      font-size: 1.5rem;
+      color: var(--ctp-sapphire);
+      margin: 2.5rem 0 0.75rem;
+    }
+    article h3 {
+      font-size: 1.15rem;
+      color: var(--ctp-sky);
+      margin: 2rem 0 0.6rem;
+    }
+
+    /* Series posts share one title, so the part number leads and the subtitle
+       carries what this instalment is actually about. */
+    .series-part {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.5rem;
+    }
+    .post-subtitle {
+      font-size: 1.15rem;
+      line-height: 1.4;
+      color: var(--ctp-subtext0);
+      margin: -0.2rem 0 1.4rem;
+    }
+    .card-subtitle {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      color: var(--ctp-overlay1);
+      margin: 0;
+    }
+
+    .post-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+      margin-bottom: 2.5rem;
+    }
+    .post-meta time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--ctp-overlay1);
+    }
+    .category-tag {
+      font-size: 0.75rem;
+      color: var(--ctp-peach);
+      background-color: var(--ctp-surface0);
+      padding: 0.15rem 0.6rem;
+      border-radius: 4px;
+    }
+    /* Tags sit beside the categories but read quieter, because a post has one or
+       two categories and can have six tags. */
+    .post-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--ctp-subtext0);
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+    }
+
+    /* Index filters. A wrapping bar of pills was unreadable at 14 categories and
+       200 tags, so the controls live in a sidebar where each option gets its own
+       line and its count sits in a column. Below 900px the sidebar slides in. */
+    .writing-layout {
+      display: grid;
+      grid-template-columns: 13.5rem minmax(0, 1fr);
+      gap: 2.2rem;
+      align-items: start;
+    }
+    /* The sidebar sticks and scrolls as one column. Scrolling a single list
+       inside it put a native scrollbar in the middle of the tag section, which
+       cut the list off mid-word and looked like a rendering fault. */
+    .filter-drawer {
+      position: sticky;
+      top: 1.5rem;
+      max-height: calc(100vh - 3rem);
+      overflow-y: auto;
+      padding-right: 0.35rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--ctp-surface1) transparent;
+    }
+    .filter-drawer::-webkit-scrollbar { width: 7px; }
+    .filter-drawer::-webkit-scrollbar-track { background: transparent; }
+    .filter-drawer::-webkit-scrollbar-thumb {
+      background-color: var(--ctp-surface1);
+      border-radius: 4px;
+    }
+    .filter-drawer:hover::-webkit-scrollbar-thumb { background-color: var(--ctp-surface2); }
+    .drawer-head { display: none; }
+    .filter-group { margin-bottom: 1.15rem; }
+    .filter-group h4 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.35rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--ctp-surface0);
+    }
+    .filter-list { display: flex; flex-direction: column; gap: 1px; }
+    /* No inner scroll: the sidebar as a whole is the scroll container. */
+    .filter-opt {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      width: 100%;
+      text-align: left;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.82rem;
+      line-height: 1.25;
+      padding: 0.22rem 0.5rem;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--ctp-subtext0);
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .filter-opt > span:first-child { overflow-wrap: anywhere; }
+    .filter-opt:hover { background-color: var(--ctp-surface0); color: var(--ctp-text); }
+    .filter-opt[aria-pressed="true"] {
+      background-color: var(--ctp-surface0);
+      color: var(--ctp-sapphire);
+      font-weight: 600;
+    }
+    .filter-opt .n {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--ctp-overlay0);
+      flex-shrink: 0;
+    }
+    .filter-opt[aria-pressed="true"] .n { color: var(--ctp-sapphire); }
+    .filter-opt.extra { display: none; }
+    .filter-drawer.expanded .filter-opt.extra { display: flex; }
+    .filter-more {
+      align-self: flex-start;
+      margin-top: 0.35rem;
+      padding: 0.25rem 0.5rem;
+      border: 0;
+      background: transparent;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--ctp-sapphire);
+      cursor: pointer;
+    }
+    .filter-more:hover { text-decoration: underline; }
+    .filter-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--ctp-overlay0);
+      margin: 0;
+      padding-top: 0.7rem;
+      border-top: 1px solid var(--ctp-surface0);
+    }
+    .drawer-toggle { display: none; }
+    .drawer-scrim { display: none; }
+    /* .post-card sets display:flex, which would win over the hidden attribute. */
+    .post-card[hidden] { display: none; }
+    .filter-empty { color: var(--ctp-subtext0); margin: 1rem 0 0; }
+
+    @media (max-width: 900px) {
+      .writing-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      .drawer-toggle {
+        display: inline-block;
+        margin: 0 0 1.2rem;
+        padding: 0.4rem 0.9rem;
+        border-radius: 999px;
+        border: 1px solid var(--ctp-surface1);
+        background-color: var(--ctp-surface0);
+        color: var(--ctp-subtext1);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.78rem;
+        cursor: pointer;
+      }
+      .drawer-scrim {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        background: rgba(24, 25, 38, 0.7);
+      }
+      .drawer-scrim[hidden] { display: none; }
+      .filter-drawer {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 16.5rem;
+        z-index: 45;
+        overflow-y: auto;
+        padding: 1.1rem 1.2rem 2rem;
+        background-color: var(--ctp-mantle);
+        border-right: 1px solid var(--ctp-surface0);
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .filter-drawer.open { transform: none; }
+      .drawer-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.2rem;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.8rem;
+        color: var(--ctp-text);
+      }
+      .filter-drawer { max-height: none; }
+    }
+
+    article ul, article ol { margin: 0 0 1rem 1.4rem; color: var(--ctp-subtext1); }
+    article li { margin-bottom: 0.4rem; }
+    article strong { color: var(--ctp-text); }
+    article hr { border: 0; border-top: 1px solid var(--ctp-surface0); margin: 2.5rem 0; }
+
+    article blockquote {
+      border-left: 3px solid var(--ctp-surface1);
+      padding: 0.2rem 0 0.2rem 1rem;
+      margin: 1.5rem 0;
+      color: var(--ctp-subtext0);
+    }
+    article blockquote p:last-child { margin-bottom: 0; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.88em;
+      background-color: var(--ctp-surface0);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+      color: var(--ctp-peach);
+    }
+    pre {
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 1.5rem 0;
+    }
+    pre code {
+      background: none;
+      padding: 0;
+      color: var(--ctp-text);
+      font-size: 0.85rem;
+      line-height: 1.6;
+    }
+
+    .table-wrap { overflow-x: auto; margin: 1.5rem 0; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+    th, td {
+      border: 1px solid var(--ctp-surface0);
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+    }
+    th { background-color: var(--ctp-surface0); color: var(--ctp-text); }
+    td { color: var(--ctp-subtext1); }
+
+    /* Index cards. The whole card is clickable through a stretched title link,
+       so the thumbnail needs no anchor of its own. */
+    /* The index is a gallery, so it gets more room than an article measure. */
+    main.wide { max-width: 1320px; }
+
+    .post-grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+      gap: 1.4rem;
+    }
+    .post-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      border-radius: 10px;
+      overflow: hidden;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .post-card:hover,
+    .post-card:focus-within {
+      border-color: var(--ctp-surface1);
+      transform: translateY(-2px);
+    }
+    .post-thumb {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background-color: var(--ctp-crust);
+      border-bottom: 1px solid var(--ctp-surface0);
+    }
+    .post-card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      flex: 1;
+      padding: 0.95rem 1.05rem 1.15rem;
+    }
+    .post-card time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: var(--ctp-overlay0);
+    }
+    .post-card h3 { font-size: 1rem; line-height: 1.35; margin: 0; }
+    .post-card h3 a { color: var(--ctp-text); }
+    .post-card:hover h3 a,
+    .post-card h3 a:focus-visible { color: var(--ctp-sapphire); }
+    /* Stretch the title link over the card without nesting interactive elements. */
+    .post-card h3 a::after { content: ""; position: absolute; inset: 0; }
+    .post-card p {
+      font-size: 0.86rem;
+      line-height: 1.5;
+      color: var(--ctp-subtext0);
+      margin: 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .post-hero {
+      display: block;
+      margin-top: 0.4rem;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--ctp-surface0);
+      background-color: var(--ctp-mantle);
+      margin-bottom: 1.8rem;
+    }
+
+    .all-posts { margin-top: 1.5rem; font-size: 0.92rem; }
+
+    .lede {
+      color: var(--ctp-subtext0);
+      margin: 0 0 2.6rem;
+    }
+    .lede a { color: var(--ctp-sapphire); white-space: nowrap; }
+    .writing-heading {
+      font-size: 0.78rem;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.9rem;
+    }
+
+    .draft-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      color: var(--ctp-crust);
+      background-color: var(--ctp-peach);
+      padding: 0.1rem 0.45rem;
+      border-radius: 4px;
+      vertical-align: middle;
+      margin-right: 0.5rem;
+    }
+    .draft-banner {
+      border: 1px solid var(--ctp-peach);
+      background-color: var(--ctp-surface0);
+      border-radius: 8px;
+      padding: 0.7rem 1rem;
+      margin-bottom: 2rem;
+      font-size: 0.88rem;
+      color: var(--ctp-peach);
+    }
+</style>
+  <script defer src="https://insights.ktsu.dev/script.js" data-website-id="d18c9679-2389-4bed-9b70-ebc1cf2bd313" data-domains="matthewedmondson.com" data-exclude-search="true"></script>
+</head>
+<body>
+  <main>
+    <nav class="breadcrumb"><a href="/">&larr; Writing</a></nav>
+    <article>
+      <h1>The Ship Only Drifts With the Engine Off</h1>
+      <div class="post-meta">
+        <time datetime="2025-12-26">December 26, 2025</time>
+        <span class="category-tag">Software Engineering</span>
+        <span class="category-tag">Game Development</span>
+        <span class="category-tag">C++</span>
+        <a class="post-tag" href="/#tag=cpp">cpp</a>
+        <a class="post-tag" href="/#tag=game-engine">game-engine</a>
+        <a class="post-tag" href="/#tag=physics">physics</a>
+        <a class="post-tag" href="/#tag=flight">flight</a>
+        <a class="post-tag" href="/#tag=input">input</a>
+        <a class="post-tag" href="/#tag=game-development">game-development</a>
+      </div>
+      <img class="post-hero" src="/assets-blog/the-ship-only-drifts-with-the-engine-off.jpg" alt="" width="1200" height="675" />
+
+<p>Alongside the car in my second engine there&#39;s a spaceship. <code>ManicSpaceship.cpp</code>, 122 lines, six degrees of freedom, gamepad control, and a chase camera it carries itself.</p>
+<p>Its structure is right in the places that are easy to get wrong, and one assignment near the middle takes most of the physics above it back out of the loop. That assignment is a switch, and the interesting part is which way it was set when the project stopped.</p>
+<p>This continues the series taking one system at a time out of my custom engines.</p>
+<h2>Rotation Happens on the Ship&#39;s Own Axes</h2>
+<p>The three rotation inputs go straight into the transform:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">yaw</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">LX</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">65535</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">2</span><span style="color:#8BD5CA">*-</span><span style="color:#F5A97F">1</span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5">yawSpeed</span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5">timer</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">getDeltaTime</span><span style="color:#939AB7">()</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">1000</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">pitch</span><span style="color:#939AB7">((</span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5">RY</span><span style="color:#939AB7">)</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">65535</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">2</span><span style="color:#8BD5CA">*-</span><span style="color:#F5A97F">1</span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5">pitchSpeed</span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5">timer</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">getDeltaTime</span><span style="color:#939AB7">()</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">1000</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">roll</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">RX</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">65535</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">2</span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5">rollSpeed</span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5">timer</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">getDeltaTime</span><span style="color:#939AB7">()</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">1000</span><span style="color:#939AB7">);</span></span></code></pre><p><code>pitch</code>, <code>yaw</code>, and <code>roll</code> on a <code>Transform</code> rotate around that transform&#39;s own basis vectors, not the world&#39;s. That single property is what separates a flight model from a camera controller.</p>
+<p>Storing an orientation as three world-relative Euler angles and rebuilding a matrix each frame is the version most people write first. It works until the ship points near straight up, at which point two of the three axes line up and one degree of freedom disappears. It also makes rotations order-dependent, so pitching then rolling gives a different result from rolling then pitching, and neither matches what a pilot expects.</p>
+<p>Rotating the existing orientation by a small amount around its own axes has neither problem. There&#39;s no singular attitude because there are no angles being stored, and the composition order stops mattering because each frame&#39;s rotation is tiny. The whole of six degree of freedom flight is that choice, and everything else is tuning.</p>
+<p>Three separate speeds go with it:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">pitchSpeed </span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F"> 8</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">yawSpeed </span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F"> 1</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">rollSpeed </span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F"> 8</span><span style="color:#939AB7">;</span></span></code></pre><p>Yaw at an eighth of pitch and roll. That&#39;s the correct asymmetry for anything aircraft-shaped. Yawing is the slow, uncomfortable way to change direction, and the fast way is to roll and then pull. Making yaw deliberately weak is what pushes a player into flying properly, and it&#39;s a design decision sitting in an initializer.</p>
+<h2>A Throttle That Stays Where It&#39;s Put</h2>
+<p>Thrust from the left stick is not the obvious mapping:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">LY </span><span style="color:#8BD5CA">></span><span style="color:#F5A97F"> 0</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#C6A0F6">    if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">LY</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">65535</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">2</span><span style="color:#8BD5CA"> *</span><span style="color:#CAD3F5"> maxThrust </span><span style="color:#8BD5CA">></span><span style="color:#CAD3F5"> thrust</span><span style="color:#939AB7">)</span><span style="color:#CAD3F5"> thrust </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> LY</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">65535</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">2</span><span style="color:#8BD5CA"> *</span><span style="color:#CAD3F5"> maxThrust</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span>
+<span class="line"><span style="color:#C6A0F6">else</span><span style="color:#C6A0F6"> if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">LY </span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#F5A97F"> 0</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#C6A0F6">    if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">LY</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">65535</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">2</span><span style="color:#8BD5CA"> *</span><span style="color:#CAD3F5"> maxThrust </span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5"> thrust</span><span style="color:#939AB7">)</span><span style="color:#CAD3F5"> thrust </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> LY</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">65535</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">2</span><span style="color:#8BD5CA"> *</span><span style="color:#CAD3F5"> maxThrust</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>Pushing forward can only raise the thrust. Pulling back can only lower it. Stick position isn&#39;t the throttle setting, it&#39;s a request to move the throttle in a direction, and where the throttle ends up is remembered.</p>
+<p>A spring-centered stick returns to zero when released, so a direct mapping means the ship coasts the moment nothing is being pushed, and holding a cruise speed means holding the stick at a precise angle indefinitely. The ratchet turns a self-centering control into a throttle lever that stays where it was left, which is how throttles actually work and what a space sim needs.</p>
+<p>There&#39;s a real bug in the arithmetic. <code>LY</code> is a signed 16 bit value, so its maximum is 32767, and normalizing it to the range minus one to one means dividing by 32767. Dividing by 65535 gives half of that, and the extra division by two gives a quarter. Every axis on the pad reaches a quarter of its intended authority, so <code>maxThrust = 4000</code> is really 1000 and <code>pitchSpeed = 8</code> is really 2. The tuning values were then chosen against the behavior that produced, so the ship flies correctly and every number in the initializer is four times what it appears to mean.</p>
+<p>The deadzone check on the right stick uses the left stick&#39;s constant:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">if</span><span style="color:#939AB7">(</span><span style="color:#8AADF4;font-style:italic">abs</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">RY</span><span style="color:#939AB7">)</span><span style="color:#8BD5CA"> ></span><span style="color:#CAD3F5"> XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE</span><span style="color:#939AB7">){</span></span></code></pre><p>XInput defines a separate right thumb deadzone because the sticks have different mechanical tolerances. Using the left constant for both is harmless here and is the kind of copy that goes unnoticed forever.</p>
+<h2>Inertia, and Then No Inertia</h2>
+<p>The momentum model is set up correctly:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">inertia </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> inertia </span><span style="color:#8BD5CA">*</span><span style="color:#939AB7"> (</span><span style="color:#F5A97F">1</span><span style="color:#8BD5CA"> -</span><span style="color:#CAD3F5"> inertiaDampening </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> timer</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">getDeltaTime</span><span style="color:#939AB7">()</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">1000</span><span style="color:#939AB7">);</span></span></code></pre><p>Exponential decay of velocity, framerate independent, with the damping as a tunable. A ship that keeps moving after the engine cuts and gradually slows is exactly the feel a space game wants, and it&#39;s one line.</p>
+<p>Then:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">thrust</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#CAD3F5">    inertia </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">forward </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> thrust</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>Assignment, not accumulation. Whenever the throttle is above zero, the entire velocity vector is replaced with the current facing multiplied by the current thrust. Whatever the ship was doing is erased.</p>
+<p>So the ship travels exactly where it points while the engine is on. Turn hard, and the velocity turns instantly with it, with no arc and no slide. The momentum only exists in the moment after the throttle drops to zero, when the decay finally has something to act on.</p>
+<p>The other position of that switch is one character away:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">inertia </span><span style="color:#8BD5CA">+=</span><span style="color:#CAD3F5"> transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">forward </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> thrust </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> deltaTime</span><span style="color:#939AB7">;</span></span></code></pre><p>Accumulate rather than replace, and scale by the time step so it&#39;s an acceleration rather than a velocity. Then thrust pushes the existing motion around, the ship arcs when it turns under power, and the damping becomes the thing that decides whether it feels like a fighter or a freighter.</p>
+<p>The same shape turns up three times in this engine. The car computes a drift direction and leaves the line that would apply it commented out beside its replacement. The chase camera computes a smoothed position and assigns the rigid one over it. The ship damps its inertia and then replaces it. Every time both behaviors are present in the file, and whichever writes last is the one that runs.</p>
+<p>That&#39;s a working method rather than a loose end. Putting the override directly under the model, or commenting one line out and leaving it next to the line that replaced it, turns switching between two behaviors into a single edit and a rebuild. There was no hot reload here and no runtime tuning panel, so the source file was the control surface and a build was the experiment. What each of these files preserves is the state of whatever comparison was running when the project stopped, which tells a later reader more than a tidied version would.</p>
+<h2>The Camera Is Better Here Than in the Camera Class</h2>
+<p>The ship carries its own chase camera, written inline:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">Vector3 d </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> Vector3</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">camera</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up</span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up</span><span style="color:#939AB7">).</span><span style="color:#8AADF4;font-style:italic">normalize</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#C6A0F6">float</span><span style="color:#CAD3F5"> m </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> Vector3</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">camera</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up</span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up</span><span style="color:#939AB7">).</span><span style="color:#8AADF4;font-style:italic">magnitude</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#CAD3F5">camera</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> Vector3</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">camera</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up </span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5"> d </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> m</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">2</span><span style="color:#8BD5CA"> *</span><span style="color:#CAD3F5"> cameraTrackSpeed </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> timer</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">getDeltaTime</span><span style="color:#939AB7">()</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">1000</span><span style="color:#939AB7">).</span><span style="color:#8AADF4;font-style:italic">normalize</span><span style="color:#939AB7">();</span></span></code></pre><p>Direction, magnitude, and a tunable speed, so the camera corrects faster the further out of alignment it is. The same three lines exist in the engine&#39;s extracted <code>ManicCameraChase</code> class with the magnitude and the speed removed, which turned a proportional chase into a constant one.</p>
+<p>The version that lives inside the thing it follows is the better version, and the general one was made by copying its shape. Both are in the same folder.</p>
+<p>Two separate rates are exposed here, <code>cameraTrackSpeed</code> for orientation and <code>cameraMoveSpeed</code> for position, at 2 and 10. Position catches up five times faster than orientation, so the camera arrives behind the ship quickly and rolls into alignment slowly, which is what makes a barrel roll readable instead of nauseating. Splitting one lag into two is the difference between a camera that follows and a camera that reads.</p>
+<h2>The One That Only Tilts</h2>
+<p>There&#39;s a later flight experiment in the Carbon Monoxide testbed, and it&#39;s the opposite kind of thing:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">float</span><span style="color:#CAD3F5"> fAngle </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> gPlatform</span><span style="color:#939AB7">-></span><span style="color:#8AADF4;font-style:italic">GetGravityAngle</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#C6A0F6">float</span><span style="color:#CAD3F5"> slerpFactor </span><span style="color:#8BD5CA">=</span><span style="color:#939AB7"> (</span><span style="color:#CAD3F5">fAngle</span><span style="color:#8BD5CA">+</span><span style="color:#CAD3F5">fQuarterPI</span><span style="color:#939AB7">)</span><span style="color:#8BD5CA"> /</span><span style="color:#CAD3F5"> fQuarterPI </span><span style="color:#8BD5CA">*</span><span style="color:#F5A97F"> 0.5f</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">slerpFactor </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> clampFloat</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">slerpFactor</span><span style="color:#939AB7">,</span><span style="color:#F5A97F"> 0.0f</span><span style="color:#939AB7">,</span><span style="color:#F5A97F"> 1.0f</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#CAD3F5">fAngle </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> slerp</span><span style="color:#939AB7">(</span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5">fQuarterPI</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> fQuarterPI</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> slerpFactor</span><span style="color:#939AB7">);</span></span></code></pre><p>Device tilt read from the accelerometer, mapped across a quarter pi range, clamped, and fed back through a spherical interpolation to produce a roll angle for the camera.</p>
+<p>Its <code>Update</code> is empty. The ship model loads, the camera rolls with the phone, and nothing flies. Doing the mapping through a clamped slerp rather than a plain lerp means the response is gentle near level and firmer toward the limits, which is right for a tilt control where small hand movements shouldn&#39;t steer.</p>
+<p>Two flight prototypes, three years apart. The first has a full six degree of freedom model with its momentum currently switched out by the line underneath it. The second has one input, mapped carefully, and nothing to steer.</p>
+<h2>What Transfers</h2>
+<p>Rotate the existing orientation rather than rebuilding it from stored angles. It costs nothing, removes gimbal lock, and makes composition order irrelevant.</p>
+<p>Make a self-centering control adjust a value rather than set it when the value should persist. A throttle, a zoom level, and a camera distance all want to stay where they were left, and a spring-loaded stick can&#39;t express that directly.</p>
+<p>Give orientation lag and position lag separate rates. One number for both means either the camera snaps into rolls or it drags behind corners, and there&#39;s no setting where it does neither.</p>
+<p>And when a system computes a value and the next statement assigns over it, read both. In a codebase driven this way the pair is a switch rather than a slip, and the branch that isn&#39;t running records what it was being weighed against.</p>
+
+    </article>
+  </main>
+
+
+  <footer>
+    <span class="note"><span class="blink">&#9679;</span> New site in progress</span>
+    <span class="copy">&copy; 2026 Matt Edmondson</span>
+  </footer>
+
+</body>
+</html>

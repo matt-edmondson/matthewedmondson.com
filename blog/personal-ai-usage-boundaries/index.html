@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Personal AI Usage Boundaries | Matt Edmondson</title>
+  <meta name="description" content="The boundaries I hold for my own AI use. Eight principles, one test, and what they cost. Offered as scaffolding for anyone in the industry who wants to draw their own lines, not as positions anyone else should hold." />
+  <link rel="canonical" href="https://matthewedmondson.com/blog/personal-ai-usage-boundaries/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Personal AI Usage Boundaries | Matt Edmondson" />
+  <meta property="og:description" content="The boundaries I hold for my own AI use. Eight principles, one test, and what they cost. Offered as scaffolding for anyone in the industry who wants to draw their own lines, not as positions anyone else should hold." />
+  <meta property="og:url" content="https://matthewedmondson.com/blog/personal-ai-usage-boundaries/" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Catppuccin Macchiato */
+      --ctp-mauve: #c6a0f6;
+      --ctp-blue: #8aadf4;
+      --ctp-sapphire: #7dc4e4;
+      --ctp-sky: #91d7e3;
+      --ctp-green: #a6da95;
+      --ctp-peach: #f5a97f;
+      --ctp-red: #ed8796;
+      --ctp-yellow: #eed49f;
+      --ctp-lavender: #b7bdf8;
+      --ctp-text: #cad3f5;
+      --ctp-subtext1: #b8c0e0;
+      --ctp-subtext0: #a5adcb;
+      --ctp-overlay1: #8087a2;
+      --ctp-overlay0: #6e738d;
+      --ctp-surface1: #494d64;
+      --ctp-surface0: #363a4f;
+      --ctp-base: #24273a;
+      --ctp-mantle: #1e2030;
+      --ctp-crust: #181926;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--ctp-base);
+      color: var(--ctp-text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(60rem 40rem at 80% -10%, rgba(198, 160, 246, 0.10), transparent 60%),
+        radial-gradient(50rem 40rem at -10% 10%, rgba(138, 173, 244, 0.10), transparent 55%);
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: clamp(3rem, 8vw, 6rem) 1.5rem 2rem;
+    }
+
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin-bottom: 0.9rem;
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 7vw, 3.4rem);
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ctp-lavender);
+      margin-bottom: 0.6rem;
+    }
+
+    .tagline {
+      font-size: 1.15rem;
+      color: var(--ctp-subtext1);
+      margin-bottom: 1.5rem;
+    }
+
+    .tagline .dot { color: var(--ctp-overlay0); padding: 0 0.4rem; }
+
+    section { margin-bottom: 2rem; }
+
+    h2 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--ctp-sapphire);
+      margin-bottom: 0.5rem;
+    }
+
+    p { color: var(--ctp-subtext1); margin-bottom: 1rem; }
+    p:last-child { margin-bottom: 0; }
+
+    a { color: var(--ctp-sapphire); text-decoration: none; transition: color 0.2s; }
+    a:hover { color: var(--ctp-sky); }
+
+    .intro p { color: var(--ctp-text); }
+
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .links a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 1.1rem;
+      border: 1px solid var(--ctp-surface1);
+      border-radius: 8px;
+      color: var(--ctp-text);
+      font-size: 0.92rem;
+      font-weight: 500;
+      background-color: var(--ctp-surface0);
+      transition: border-color 0.2s, transform 0.2s, color 0.2s;
+    }
+
+    .links a:hover {
+      border-color: var(--ctp-lavender);
+      color: var(--ctp-text);
+      transform: translateY(-2px);
+    }
+
+    .links a.primary {
+      background-color: var(--ctp-lavender);
+      border-color: var(--ctp-lavender);
+      color: var(--ctp-crust);
+      font-weight: 600;
+    }
+
+    .links a.primary:hover { background-color: var(--ctp-blue); border-color: var(--ctp-blue); }
+
+    footer {
+      max-width: 720px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 2rem 1.5rem 3rem;
+      border-top: 1px solid var(--ctp-surface0);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .note {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--ctp-overlay0);
+    }
+
+    .note .blink { color: var(--ctp-green); }
+
+    .copy { font-size: 0.8rem; color: var(--ctp-overlay0); }
+  
+    .breadcrumb { margin-bottom: 2rem; font-size: 0.9rem; }
+    .breadcrumb a { color: var(--ctp-overlay1); }
+    .breadcrumb a:hover { color: var(--ctp-sapphire); }
+
+    article h1 { margin-bottom: 0.3em; }
+    article h2 {
+      font-size: 1.5rem;
+      color: var(--ctp-sapphire);
+      margin: 2.5rem 0 0.75rem;
+    }
+    article h3 {
+      font-size: 1.15rem;
+      color: var(--ctp-sky);
+      margin: 2rem 0 0.6rem;
+    }
+
+    /* Series posts share one title, so the part number leads and the subtitle
+       carries what this instalment is actually about. */
+    .series-part {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.5rem;
+    }
+    .post-subtitle {
+      font-size: 1.15rem;
+      line-height: 1.4;
+      color: var(--ctp-subtext0);
+      margin: -0.2rem 0 1.4rem;
+    }
+    .card-subtitle {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      color: var(--ctp-overlay1);
+      margin: 0;
+    }
+
+    .post-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+      margin-bottom: 2.5rem;
+    }
+    .post-meta time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--ctp-overlay1);
+    }
+    .category-tag {
+      font-size: 0.75rem;
+      color: var(--ctp-peach);
+      background-color: var(--ctp-surface0);
+      padding: 0.15rem 0.6rem;
+      border-radius: 4px;
+    }
+    /* Tags sit beside the categories but read quieter, because a post has one or
+       two categories and can have six tags. */
+    .post-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--ctp-subtext0);
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+    }
+
+    /* Index filters. A wrapping bar of pills was unreadable at 14 categories and
+       200 tags, so the controls live in a sidebar where each option gets its own
+       line and its count sits in a column. Below 900px the sidebar slides in. */
+    .writing-layout {
+      display: grid;
+      grid-template-columns: 13.5rem minmax(0, 1fr);
+      gap: 2.2rem;
+      align-items: start;
+    }
+    /* The sidebar sticks and scrolls as one column. Scrolling a single list
+       inside it put a native scrollbar in the middle of the tag section, which
+       cut the list off mid-word and looked like a rendering fault. */
+    .filter-drawer {
+      position: sticky;
+      top: 1.5rem;
+      max-height: calc(100vh - 3rem);
+      overflow-y: auto;
+      padding-right: 0.35rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--ctp-surface1) transparent;
+    }
+    .filter-drawer::-webkit-scrollbar { width: 7px; }
+    .filter-drawer::-webkit-scrollbar-track { background: transparent; }
+    .filter-drawer::-webkit-scrollbar-thumb {
+      background-color: var(--ctp-surface1);
+      border-radius: 4px;
+    }
+    .filter-drawer:hover::-webkit-scrollbar-thumb { background-color: var(--ctp-surface2); }
+    .drawer-head { display: none; }
+    .filter-group { margin-bottom: 1.15rem; }
+    .filter-group h4 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.35rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--ctp-surface0);
+    }
+    .filter-list { display: flex; flex-direction: column; gap: 1px; }
+    /* No inner scroll: the sidebar as a whole is the scroll container. */
+    .filter-opt {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      width: 100%;
+      text-align: left;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.82rem;
+      line-height: 1.25;
+      padding: 0.22rem 0.5rem;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--ctp-subtext0);
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .filter-opt > span:first-child { overflow-wrap: anywhere; }
+    .filter-opt:hover { background-color: var(--ctp-surface0); color: var(--ctp-text); }
+    .filter-opt[aria-pressed="true"] {
+      background-color: var(--ctp-surface0);
+      color: var(--ctp-sapphire);
+      font-weight: 600;
+    }
+    .filter-opt .n {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--ctp-overlay0);
+      flex-shrink: 0;
+    }
+    .filter-opt[aria-pressed="true"] .n { color: var(--ctp-sapphire); }
+    .filter-opt.extra { display: none; }
+    .filter-drawer.expanded .filter-opt.extra { display: flex; }
+    .filter-more {
+      align-self: flex-start;
+      margin-top: 0.35rem;
+      padding: 0.25rem 0.5rem;
+      border: 0;
+      background: transparent;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--ctp-sapphire);
+      cursor: pointer;
+    }
+    .filter-more:hover { text-decoration: underline; }
+    .filter-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--ctp-overlay0);
+      margin: 0;
+      padding-top: 0.7rem;
+      border-top: 1px solid var(--ctp-surface0);
+    }
+    .drawer-toggle { display: none; }
+    .drawer-scrim { display: none; }
+    /* .post-card sets display:flex, which would win over the hidden attribute. */
+    .post-card[hidden] { display: none; }
+    .filter-empty { color: var(--ctp-subtext0); margin: 1rem 0 0; }
+
+    @media (max-width: 900px) {
+      .writing-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      .drawer-toggle {
+        display: inline-block;
+        margin: 0 0 1.2rem;
+        padding: 0.4rem 0.9rem;
+        border-radius: 999px;
+        border: 1px solid var(--ctp-surface1);
+        background-color: var(--ctp-surface0);
+        color: var(--ctp-subtext1);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.78rem;
+        cursor: pointer;
+      }
+      .drawer-scrim {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        background: rgba(24, 25, 38, 0.7);
+      }
+      .drawer-scrim[hidden] { display: none; }
+      .filter-drawer {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 16.5rem;
+        z-index: 45;
+        overflow-y: auto;
+        padding: 1.1rem 1.2rem 2rem;
+        background-color: var(--ctp-mantle);
+        border-right: 1px solid var(--ctp-surface0);
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .filter-drawer.open { transform: none; }
+      .drawer-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.2rem;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.8rem;
+        color: var(--ctp-text);
+      }
+      .filter-drawer { max-height: none; }
+    }
+
+    article ul, article ol { margin: 0 0 1rem 1.4rem; color: var(--ctp-subtext1); }
+    article li { margin-bottom: 0.4rem; }
+    article strong { color: var(--ctp-text); }
+    article hr { border: 0; border-top: 1px solid var(--ctp-surface0); margin: 2.5rem 0; }
+
+    article blockquote {
+      border-left: 3px solid var(--ctp-surface1);
+      padding: 0.2rem 0 0.2rem 1rem;
+      margin: 1.5rem 0;
+      color: var(--ctp-subtext0);
+    }
+    article blockquote p:last-child { margin-bottom: 0; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.88em;
+      background-color: var(--ctp-surface0);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+      color: var(--ctp-peach);
+    }
+    pre {
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 1.5rem 0;
+    }
+    pre code {
+      background: none;
+      padding: 0;
+      color: var(--ctp-text);
+      font-size: 0.85rem;
+      line-height: 1.6;
+    }
+
+    .table-wrap { overflow-x: auto; margin: 1.5rem 0; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+    th, td {
+      border: 1px solid var(--ctp-surface0);
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+    }
+    th { background-color: var(--ctp-surface0); color: var(--ctp-text); }
+    td { color: var(--ctp-subtext1); }
+
+    /* Index cards. The whole card is clickable through a stretched title link,
+       so the thumbnail needs no anchor of its own. */
+    /* The index is a gallery, so it gets more room than an article measure. */
+    main.wide { max-width: 1320px; }
+
+    .post-grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+      gap: 1.4rem;
+    }
+    .post-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      border-radius: 10px;
+      overflow: hidden;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .post-card:hover,
+    .post-card:focus-within {
+      border-color: var(--ctp-surface1);
+      transform: translateY(-2px);
+    }
+    .post-thumb {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background-color: var(--ctp-crust);
+      border-bottom: 1px solid var(--ctp-surface0);
+    }
+    .post-card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      flex: 1;
+      padding: 0.95rem 1.05rem 1.15rem;
+    }
+    .post-card time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: var(--ctp-overlay0);
+    }
+    .post-card h3 { font-size: 1rem; line-height: 1.35; margin: 0; }
+    .post-card h3 a { color: var(--ctp-text); }
+    .post-card:hover h3 a,
+    .post-card h3 a:focus-visible { color: var(--ctp-sapphire); }
+    /* Stretch the title link over the card without nesting interactive elements. */
+    .post-card h3 a::after { content: ""; position: absolute; inset: 0; }
+    .post-card p {
+      font-size: 0.86rem;
+      line-height: 1.5;
+      color: var(--ctp-subtext0);
+      margin: 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .post-hero {
+      display: block;
+      margin-top: 0.4rem;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--ctp-surface0);
+      background-color: var(--ctp-mantle);
+      margin-bottom: 1.8rem;
+    }
+
+    .all-posts { margin-top: 1.5rem; font-size: 0.92rem; }
+
+    .lede {
+      color: var(--ctp-subtext0);
+      margin: 0 0 2.6rem;
+    }
+    .lede a { color: var(--ctp-sapphire); white-space: nowrap; }
+    .writing-heading {
+      font-size: 0.78rem;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.9rem;
+    }
+
+    .draft-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      color: var(--ctp-crust);
+      background-color: var(--ctp-peach);
+      padding: 0.1rem 0.45rem;
+      border-radius: 4px;
+      vertical-align: middle;
+      margin-right: 0.5rem;
+    }
+    .draft-banner {
+      border: 1px solid var(--ctp-peach);
+      background-color: var(--ctp-surface0);
+      border-radius: 8px;
+      padding: 0.7rem 1rem;
+      margin-bottom: 2rem;
+      font-size: 0.88rem;
+      color: var(--ctp-peach);
+    }
+</style>
+  <script defer src="https://insights.ktsu.dev/script.js" data-website-id="d18c9679-2389-4bed-9b70-ebc1cf2bd313" data-domains="matthewedmondson.com" data-exclude-search="true"></script>
+</head>
+<body>
+  <main>
+    <nav class="breadcrumb"><a href="/">&larr; Writing</a></nav>
+    <article>
+      <h1>Personal AI Usage Boundaries</h1>
+      <div class="post-meta">
+        <time datetime="2025-12-30">December 30, 2025</time>
+        <span class="category-tag">AI</span>
+        <span class="category-tag">Software Engineering</span>
+        <span class="category-tag">Leadership</span>
+        <a class="post-tag" href="/#tag=ai-governance">ai-governance</a>
+        <a class="post-tag" href="/#tag=personal-principles">personal-principles</a>
+        <a class="post-tag" href="/#tag=boundaries">boundaries</a>
+        <a class="post-tag" href="/#tag=judgment">judgment</a>
+        <a class="post-tag" href="/#tag=craft">craft</a>
+        <a class="post-tag" href="/#tag=responsible-ai">responsible-ai</a>
+      </div>
+
+<p>Earlier this year I wrote down the boundaries I hold for my own AI use, in advance, so that my reasoning would already exist before I was asked to decide something under pressure. This is what&#39;s in that document and how I got there.</p>
+<p>I don&#39;t expect anyone to adopt these positions, and I&#39;d be suspicious of anyone who adopted them because I argued well. A boundary somebody was talked into is compliance, and it lasts exactly as long as the persuasion does. They&#39;re mine, they cost me things, and the costs are ones I chose. The part that might transfer is the scaffolding: the questions, the single test underneath them, and the practice of writing a position down before it gets tested. I&#39;m writing in August 2026. Calibrate accordingly.</p>
+<h2>The Foundation</h2>
+<p>Everything grew from one sentence: I will not ask AI to produce an output that I am not capable of producing myself, with my current skillset, given the necessary time.</p>
+<p>AI is an accelerator, not an amplifier of reach. It compresses the time between me and work I could already do. It doesn&#39;t extend the set of things I can do. <em>Given the necessary time</em> removes time as an excuse, and only time. Not being able to do something today, quickly, is exactly what AI is for. Not being able to do it at all is the boundary. The boundary is a moral one, not a practical one. When my name goes on work, the people relying on it believe a person with the relevant skill stood behind it, and nothing about the output looking correct changes what I represented about myself.</p>
+<p>In practice the sentence resolves to one question, which I call the commission test. In a world without AI, would this have been a reasonable thing to commission from me, where the investment required is commensurate with the value of the outcome? The alternative isn&#39;t me working unaided from memory (nobody writes a non-trivial regex without looking something up), it&#39;s me with everything except AI: documentation, books, colleagues, trial and error. But it&#39;s also not me with unlimited time and unlimited appetite for learning, because given ten years I could become an illustrator, and read that way the principle is useless. Proportionality bounds it. A shader in a syntax I don&#39;t know cold is in bounds, because the alternative is an afternoon with the reference. Production art assets are out of bounds for me, because the alternative is years of skill acquisition against an outcome that doesn&#39;t justify it. That one stings, which is what makes it a boundary and not a preference.</p>
+<h2>Four Questions Before the Prompt</h2>
+<p>The first four principles are tests run against a single request, and any one of them can stop a piece of work on its own.</p>
+<ul>
+<li>Capability asks whether I could have done it.</li>
+<li>Review asks whether I can check that it has been done correctly.</li>
+<li>Judgment asks whether the decision was mine.</li>
+<li>Provenance asks whether it matters that I did it.</li>
+</ul>
+<p>Capability is the foundation above. Review adds conditions that all have to hold: the output can be reviewed before it&#39;s accepted, the operator has the competence to review it meaningfully, and the operator doesn&#39;t lean on someone more skilled to do the reviewing for them. Reading it isn&#39;t reviewing it. Meaningful review means being able to tell correct from correct-looking, and handing output to a senior colleague because I couldn&#39;t evaluate it myself isn&#39;t review, it&#39;s moving my responsibility onto someone who never agreed to take it.</p>
+<p>Judgment is the one I&#39;m most wary of, because its cost is invisible. AI doesn&#39;t make decisions, it produces material I use to make them, and the naive reading of that rule is easy to satisfy and effectively empty. The real mechanism is anchoring. A suggestion, once seen, becomes the thing a person responds to. Their thinking narrows to accepting it, rejecting it, or amending it, and the routes they&#39;d have found from their own experience and intuition never get explored, because the search stops as soon as something plausible is sitting in front of them. A wrong output announces itself eventually. A foreclosed option never does. So the defense has to happen before the fact: form a position first, then bring AI in, and prefer asking it to attack a position over asking it which position to hold. The uncomfortable corollary is that this matters most in the areas of deepest expertise, where the foreclosed intuition would have produced the most value. My opinion is that the areas where I&#39;m most confident are the areas where I should be slowest to ask.</p>
+<p>Provenance catches what the others wave through. Some outputs are worth nothing unless a human produced them. I&#39;m perfectly capable of writing a condolence message, and I can review one, and the judgment is plainly mine, and generating one is still out, because the value of that message is that I sat down and made it. The recipient believes attention was spent on them. The scope covers personal correspondence, apologies, anything presented as my own creative work, and anything whose function is to demonstrate that a person spent attention on another person.</p>
+<h2>The Standing Conditions</h2>
+<p>The other four principles can&#39;t be judged from a single request. They&#39;re conditions on a pattern of work, broken by months of individually defensible decisions.</p>
+<p>Learning: AI is not my on-ramp into a competence I don&#39;t have. Generating code in an unfamiliar language and studying it is genuinely one of the fastest ways to learn, and I gave it up deliberately, because that path builds plausibility assessment in the one domain where I can&#39;t tell correct-looking from correct. I&#39;d come out the other side confident and wrong, with no way to tell which. Sometimes this closes hard: when an output needs a skill I lack and acquiring it is disproportionate, the output doesn&#39;t get made, or somebody who has the skill makes it.</p>
+<p>Practice: operators must be given the opportunity and the incentive to maintain and grow their skillset through real, impactful work rather than busy work, which means deliberately forgoing the fast path of delegation, periodically and on purpose. This is the only principle that asks something of employers rather than of me, and it&#39;s what keeps the learning rule from turning into a ceiling. If the only way to acquire a skill is real work, and real work is always delegated because delegation is faster, nobody new ever becomes capable.</p>
+<p>Duty of care: leading a team means these decisions get made on other people&#39;s behalf. Junior work is the most specifiable work, which makes it the first thing delegated, and it&#39;s also the only way seniors get made. Automating the bottom rung is a decision taken for people who weren&#39;t consulted, that they won&#39;t develop. The same duty runs to the people who use what we ship, because software looks identical from the outside whether it was understood or not, so every protection users have depends on somebody upstream holding a line they&#39;ll never be able to verify was held.</p>
+<p>Stewardship: the price of a request is not its cost. Sustained use takes things that never appear on the invoice, from the people who quietly stop attempting the work that would have taught them the most, from the commons of freely given answers and open source the models were built on and are now draining the incentive to replenish, and from the physical world that runs the infrastructure. On that last one, I can&#39;t verify the environmental numbers from where I sit, and I refuse to treat a cost as zero because it&#39;s invisible to me.</p>
+<p>Underneath all eight sits a dial rather than a switch. The principles are a floor that doesn&#39;t move, and what moves is how hard an in-bounds output gets checked, scaling with how many people depend on it and how long it lives. Summaries get their own rule, because with generated work I can judge what&#39;s in front of me, but with a summary I can&#39;t see what isn&#39;t there, and omission is invisible by construction. The source is the only check that works, and fluency isn&#39;t evidence.</p>
+<h2>What It Costs</h2>
+<p>A boundary that never costs an output isn&#39;t a boundary. The learning rule stings day to day, because the fast path it forbids genuinely works. The capability principle costs me outputs I&#39;d enjoy having, the art assets above being the standing example. The judgment principle costs speed on exactly the decisions where speed feels best, because forming a position first is slower than reading one. I pay these because each principle protects somebody who can&#39;t protect themselves at the time the decision gets made, and who is usually not in the room when it does.</p>
+<h2>Taking the Scaffolding</h2>
+<p>For anyone in the industry who wants a version of this, my opinion is that the positions matter far less than the method.</p>
+<p>Writing it down before it&#39;s tested is most of the value. A position assembled in the moment, under pressure, in front of the person applying the pressure, will be worse than one written on a quiet evening, and the written one is legible in advance, so declining a piece of work later is a position already on record rather than an improvised objection.</p>
+<p>Each principle needs to work as a question that can be asked in the moment. Could I have done this. Can I check it. Was the decision mine. Does it matter that I did it. A principle that can&#39;t be compressed to a question won&#39;t be applied at speed, and speed is the condition under which all of this actually runs.</p>
+<p>And the document holds its author and nobody else. Mine says in its second paragraph that it isn&#39;t a judgment of how anyone else works, and it means it. The moment a personal boundary becomes a stick for colleagues, it stops being a boundary and becomes a campaign, and campaigns invite exactly the pressure the document was written to withstand.</p>
+<p>None of this makes me want to stop using these tools. It makes me want to use them in a way I could defend to somebody standing at the end of this path, looking back at the point where it was still a choice. The reason to write a document like this now is that it&#39;s still a choice.</p>
+
+    </article>
+  </main>
+
+
+  <footer>
+    <span class="note"><span class="blink">&#9679;</span> New site in progress</span>
+    <span class="copy">&copy; 2026 Matt Edmondson</span>
+  </footer>
+
+</body>
+</html>

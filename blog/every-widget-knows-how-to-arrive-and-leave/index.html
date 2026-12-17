@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Every Widget Knows How to Arrive and Leave | Matt Edmondson</title>
-  <meta name="description" content="A UI motion system where animating in and animating out are properties of a component rather than code somebody writes. Three animatable channels, each with a delay, a duration, a target and an easing curve, cubic-Bezier curves behind names, and one X-macro list generating the enum and the dispatch table." />
+  <meta name="description" content="A UI motion system where animating in and animating out are properties of a component rather than code somebody writes. Three animatable channels, each with a delay, a duration, a target, and an easing curve, cubic-Bezier curves behind names, and one X-macro list generating the enum and the dispatch table." />
   <link rel="canonical" href="https://matthewedmondson.com/blog/every-widget-knows-how-to-arrive-and-leave/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta property="og:type" content="article" />
   <meta property="og:title" content="Every Widget Knows How to Arrive and Leave | Matt Edmondson" />
-  <meta property="og:description" content="A UI motion system where animating in and animating out are properties of a component rather than code somebody writes. Three animatable channels, each with a delay, a duration, a target and an easing curve, cubic-Bezier curves behind names, and one X-macro list generating the enum and the dispatch table." />
+  <meta property="og:description" content="A UI motion system where animating in and animating out are properties of a component rather than code somebody writes. Three animatable channels, each with a delay, a duration, a target, and an easing curve, cubic-Bezier curves behind names, and one X-macro list generating the enum and the dispatch table." />
   <meta property="og:url" content="https://matthewedmondson.com/blog/every-widget-knows-how-to-arrive-and-leave/" />
   <meta name="twitter:card" content="summary" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -588,7 +588,7 @@ SetAnimateScaleOutDelay / OutTime / OutSize / OutFunction
 SetAnimateOpacityInDelay / InTime / InAlpha / InFunction / InInvert / InOverwrite
 SetAnimateOpacityOutDelay / OutTime / OutAlpha / OutFunction / OutInvert / OutOverwrite</code></pre>
 <p>Three channels that can animate independently, each in two directions, each with four parameters: when to start, how long to take, where to end up, and which curve to follow.</p>
-<p>Motion, scale and opacity being separate is what makes the system expressive rather than just convenient. A button can slide up while fading in over a different duration with a different curve, because those are three descriptions rather than one animation. Systems that animate a single opaque &quot;transition&quot; can&#39;t express that without adding a special case for every combination anyone wants.</p>
+<p>Motion, scale, and opacity being separate is what makes the system expressive rather than just convenient. A button can slide up while fading in over a different duration with a different curve, because those are three descriptions rather than one animation. Systems that animate a single opaque &quot;transition&quot; can&#39;t express that without adding a special case for every combination anyone wants.</p>
 <p>The delay is the parameter that does more than it looks. Give six buttons the same animation with delays of 0.0, 0.05, 0.1, and so on, and they cascade. Staggering is the difference between a menu that appears and a menu that arrives, and here it costs one number per element rather than a sequencing system.</p>
 <h2>Naming the Combinations</h2>
 <p>The API is verbose, so the game side wraps common combinations in named macros:</p>

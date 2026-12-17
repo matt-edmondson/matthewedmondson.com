@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Only Moving Water Cuts | Matt Edmondson</title>
+  <meta name="description" content="Two snapshots of a terrain generator taken two days apart in January 2011. The first builds a heightmap with diamond-square. The second rains on it a thousand times, runs the water downhill through a height-sorted index, and lowers only the vertices where the water was moving." />
+  <link rel="canonical" href="https://matthewedmondson.com/blog/only-moving-water-cuts/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Only Moving Water Cuts | Matt Edmondson" />
+  <meta property="og:description" content="Two snapshots of a terrain generator taken two days apart in January 2011. The first builds a heightmap with diamond-square. The second rains on it a thousand times, runs the water downhill through a height-sorted index, and lowers only the vertices where the water was moving." />
+  <meta property="og:url" content="https://matthewedmondson.com/blog/only-moving-water-cuts/" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Catppuccin Macchiato */
+      --ctp-mauve: #c6a0f6;
+      --ctp-blue: #8aadf4;
+      --ctp-sapphire: #7dc4e4;
+      --ctp-sky: #91d7e3;
+      --ctp-green: #a6da95;
+      --ctp-peach: #f5a97f;
+      --ctp-red: #ed8796;
+      --ctp-yellow: #eed49f;
+      --ctp-lavender: #b7bdf8;
+      --ctp-text: #cad3f5;
+      --ctp-subtext1: #b8c0e0;
+      --ctp-subtext0: #a5adcb;
+      --ctp-overlay1: #8087a2;
+      --ctp-overlay0: #6e738d;
+      --ctp-surface1: #494d64;
+      --ctp-surface0: #363a4f;
+      --ctp-base: #24273a;
+      --ctp-mantle: #1e2030;
+      --ctp-crust: #181926;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--ctp-base);
+      color: var(--ctp-text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(60rem 40rem at 80% -10%, rgba(198, 160, 246, 0.10), transparent 60%),
+        radial-gradient(50rem 40rem at -10% 10%, rgba(138, 173, 244, 0.10), transparent 55%);
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: clamp(3rem, 8vw, 6rem) 1.5rem 2rem;
+    }
+
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin-bottom: 0.9rem;
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 7vw, 3.4rem);
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ctp-lavender);
+      margin-bottom: 0.6rem;
+    }
+
+    .tagline {
+      font-size: 1.15rem;
+      color: var(--ctp-subtext1);
+      margin-bottom: 1.5rem;
+    }
+
+    .tagline .dot { color: var(--ctp-overlay0); padding: 0 0.4rem; }
+
+    section { margin-bottom: 2rem; }
+
+    h2 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--ctp-sapphire);
+      margin-bottom: 0.5rem;
+    }
+
+    p { color: var(--ctp-subtext1); margin-bottom: 1rem; }
+    p:last-child { margin-bottom: 0; }
+
+    a { color: var(--ctp-sapphire); text-decoration: none; transition: color 0.2s; }
+    a:hover { color: var(--ctp-sky); }
+
+    .intro p { color: var(--ctp-text); }
+
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .links a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 1.1rem;
+      border: 1px solid var(--ctp-surface1);
+      border-radius: 8px;
+      color: var(--ctp-text);
+      font-size: 0.92rem;
+      font-weight: 500;
+      background-color: var(--ctp-surface0);
+      transition: border-color 0.2s, transform 0.2s, color 0.2s;
+    }
+
+    .links a:hover {
+      border-color: var(--ctp-lavender);
+      color: var(--ctp-text);
+      transform: translateY(-2px);
+    }
+
+    .links a.primary {
+      background-color: var(--ctp-lavender);
+      border-color: var(--ctp-lavender);
+      color: var(--ctp-crust);
+      font-weight: 600;
+    }
+
+    .links a.primary:hover { background-color: var(--ctp-blue); border-color: var(--ctp-blue); }
+
+    footer {
+      max-width: 720px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 2rem 1.5rem 3rem;
+      border-top: 1px solid var(--ctp-surface0);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .note {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--ctp-overlay0);
+    }
+
+    .note .blink { color: var(--ctp-green); }
+
+    .copy { font-size: 0.8rem; color: var(--ctp-overlay0); }
+  
+    .breadcrumb { margin-bottom: 2rem; font-size: 0.9rem; }
+    .breadcrumb a { color: var(--ctp-overlay1); }
+    .breadcrumb a:hover { color: var(--ctp-sapphire); }
+
+    article h1 { margin-bottom: 0.3em; }
+    article h2 {
+      font-size: 1.5rem;
+      color: var(--ctp-sapphire);
+      margin: 2.5rem 0 0.75rem;
+    }
+    article h3 {
+      font-size: 1.15rem;
+      color: var(--ctp-sky);
+      margin: 2rem 0 0.6rem;
+    }
+
+    /* Series posts share one title, so the part number leads and the subtitle
+       carries what this instalment is actually about. */
+    .series-part {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.5rem;
+    }
+    .post-subtitle {
+      font-size: 1.15rem;
+      line-height: 1.4;
+      color: var(--ctp-subtext0);
+      margin: -0.2rem 0 1.4rem;
+    }
+    .card-subtitle {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      color: var(--ctp-overlay1);
+      margin: 0;
+    }
+
+    .post-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+      margin-bottom: 2.5rem;
+    }
+    .post-meta time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--ctp-overlay1);
+    }
+    .category-tag {
+      font-size: 0.75rem;
+      color: var(--ctp-peach);
+      background-color: var(--ctp-surface0);
+      padding: 0.15rem 0.6rem;
+      border-radius: 4px;
+    }
+    /* Tags sit beside the categories but read quieter, because a post has one or
+       two categories and can have six tags. */
+    .post-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--ctp-subtext0);
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+    }
+
+    /* Index filters. A wrapping bar of pills was unreadable at 14 categories and
+       200 tags, so the controls live in a sidebar where each option gets its own
+       line and its count sits in a column. Below 900px the sidebar slides in. */
+    .writing-layout {
+      display: grid;
+      grid-template-columns: 13.5rem minmax(0, 1fr);
+      gap: 2.2rem;
+      align-items: start;
+    }
+    /* The sidebar sticks and scrolls as one column. Scrolling a single list
+       inside it put a native scrollbar in the middle of the tag section, which
+       cut the list off mid-word and looked like a rendering fault. */
+    .filter-drawer {
+      position: sticky;
+      top: 1.5rem;
+      max-height: calc(100vh - 3rem);
+      overflow-y: auto;
+      padding-right: 0.35rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--ctp-surface1) transparent;
+    }
+    .filter-drawer::-webkit-scrollbar { width: 7px; }
+    .filter-drawer::-webkit-scrollbar-track { background: transparent; }
+    .filter-drawer::-webkit-scrollbar-thumb {
+      background-color: var(--ctp-surface1);
+      border-radius: 4px;
+    }
+    .filter-drawer:hover::-webkit-scrollbar-thumb { background-color: var(--ctp-surface2); }
+    .drawer-head { display: none; }
+    .filter-group { margin-bottom: 1.15rem; }
+    .filter-group h4 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.35rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--ctp-surface0);
+    }
+    .filter-list { display: flex; flex-direction: column; gap: 1px; }
+    /* No inner scroll: the sidebar as a whole is the scroll container. */
+    .filter-opt {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      width: 100%;
+      text-align: left;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.82rem;
+      line-height: 1.25;
+      padding: 0.22rem 0.5rem;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--ctp-subtext0);
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .filter-opt > span:first-child { overflow-wrap: anywhere; }
+    .filter-opt:hover { background-color: var(--ctp-surface0); color: var(--ctp-text); }
+    .filter-opt[aria-pressed="true"] {
+      background-color: var(--ctp-surface0);
+      color: var(--ctp-sapphire);
+      font-weight: 600;
+    }
+    .filter-opt .n {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--ctp-overlay0);
+      flex-shrink: 0;
+    }
+    .filter-opt[aria-pressed="true"] .n { color: var(--ctp-sapphire); }
+    .filter-opt.extra { display: none; }
+    .filter-drawer.expanded .filter-opt.extra { display: flex; }
+    .filter-more {
+      align-self: flex-start;
+      margin-top: 0.35rem;
+      padding: 0.25rem 0.5rem;
+      border: 0;
+      background: transparent;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--ctp-sapphire);
+      cursor: pointer;
+    }
+    .filter-more:hover { text-decoration: underline; }
+    .filter-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--ctp-overlay0);
+      margin: 0;
+      padding-top: 0.7rem;
+      border-top: 1px solid var(--ctp-surface0);
+    }
+    .drawer-toggle { display: none; }
+    .drawer-scrim { display: none; }
+    /* .post-card sets display:flex, which would win over the hidden attribute. */
+    .post-card[hidden] { display: none; }
+    .filter-empty { color: var(--ctp-subtext0); margin: 1rem 0 0; }
+
+    @media (max-width: 900px) {
+      .writing-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      .drawer-toggle {
+        display: inline-block;
+        margin: 0 0 1.2rem;
+        padding: 0.4rem 0.9rem;
+        border-radius: 999px;
+        border: 1px solid var(--ctp-surface1);
+        background-color: var(--ctp-surface0);
+        color: var(--ctp-subtext1);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.78rem;
+        cursor: pointer;
+      }
+      .drawer-scrim {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        background: rgba(24, 25, 38, 0.7);
+      }
+      .drawer-scrim[hidden] { display: none; }
+      .filter-drawer {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 16.5rem;
+        z-index: 45;
+        overflow-y: auto;
+        padding: 1.1rem 1.2rem 2rem;
+        background-color: var(--ctp-mantle);
+        border-right: 1px solid var(--ctp-surface0);
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .filter-drawer.open { transform: none; }
+      .drawer-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.2rem;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.8rem;
+        color: var(--ctp-text);
+      }
+      .filter-drawer { max-height: none; }
+    }
+
+    article ul, article ol { margin: 0 0 1rem 1.4rem; color: var(--ctp-subtext1); }
+    article li { margin-bottom: 0.4rem; }
+    article strong { color: var(--ctp-text); }
+    article hr { border: 0; border-top: 1px solid var(--ctp-surface0); margin: 2.5rem 0; }
+
+    article blockquote {
+      border-left: 3px solid var(--ctp-surface1);
+      padding: 0.2rem 0 0.2rem 1rem;
+      margin: 1.5rem 0;
+      color: var(--ctp-subtext0);
+    }
+    article blockquote p:last-child { margin-bottom: 0; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.88em;
+      background-color: var(--ctp-surface0);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+      color: var(--ctp-peach);
+    }
+    pre {
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 1.5rem 0;
+    }
+    pre code {
+      background: none;
+      padding: 0;
+      color: var(--ctp-text);
+      font-size: 0.85rem;
+      line-height: 1.6;
+    }
+
+    .table-wrap { overflow-x: auto; margin: 1.5rem 0; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+    th, td {
+      border: 1px solid var(--ctp-surface0);
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+    }
+    th { background-color: var(--ctp-surface0); color: var(--ctp-text); }
+    td { color: var(--ctp-subtext1); }
+
+    /* Index cards. The whole card is clickable through a stretched title link,
+       so the thumbnail needs no anchor of its own. */
+    /* The index is a gallery, so it gets more room than an article measure. */
+    main.wide { max-width: 1320px; }
+
+    .post-grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+      gap: 1.4rem;
+    }
+    .post-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      border-radius: 10px;
+      overflow: hidden;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .post-card:hover,
+    .post-card:focus-within {
+      border-color: var(--ctp-surface1);
+      transform: translateY(-2px);
+    }
+    .post-thumb {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background-color: var(--ctp-crust);
+      border-bottom: 1px solid var(--ctp-surface0);
+    }
+    .post-card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      flex: 1;
+      padding: 0.95rem 1.05rem 1.15rem;
+    }
+    .post-card time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: var(--ctp-overlay0);
+    }
+    .post-card h3 { font-size: 1rem; line-height: 1.35; margin: 0; }
+    .post-card h3 a { color: var(--ctp-text); }
+    .post-card:hover h3 a,
+    .post-card h3 a:focus-visible { color: var(--ctp-sapphire); }
+    /* Stretch the title link over the card without nesting interactive elements. */
+    .post-card h3 a::after { content: ""; position: absolute; inset: 0; }
+    .post-card p {
+      font-size: 0.86rem;
+      line-height: 1.5;
+      color: var(--ctp-subtext0);
+      margin: 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .post-hero {
+      display: block;
+      margin-top: 0.4rem;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--ctp-surface0);
+      background-color: var(--ctp-mantle);
+      margin-bottom: 1.8rem;
+    }
+
+    .all-posts { margin-top: 1.5rem; font-size: 0.92rem; }
+
+    .lede {
+      color: var(--ctp-subtext0);
+      margin: 0 0 2.6rem;
+    }
+    .lede a { color: var(--ctp-sapphire); white-space: nowrap; }
+    .writing-heading {
+      font-size: 0.78rem;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.9rem;
+    }
+
+    .draft-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      color: var(--ctp-crust);
+      background-color: var(--ctp-peach);
+      padding: 0.1rem 0.45rem;
+      border-radius: 4px;
+      vertical-align: middle;
+      margin-right: 0.5rem;
+    }
+    .draft-banner {
+      border: 1px solid var(--ctp-peach);
+      background-color: var(--ctp-surface0);
+      border-radius: 8px;
+      padding: 0.7rem 1rem;
+      margin-bottom: 2rem;
+      font-size: 0.88rem;
+      color: var(--ctp-peach);
+    }
+</style>
+  <script defer src="https://insights.ktsu.dev/script.js" data-website-id="d18c9679-2389-4bed-9b70-ebc1cf2bd313" data-domains="matthewedmondson.com" data-exclude-search="true"></script>
+</head>
+<body>
+  <main>
+    <nav class="breadcrumb"><a href="/">&larr; Writing</a></nav>
+    <article>
+      <h1>Only Moving Water Cuts</h1>
+      <div class="post-meta">
+        <time datetime="2025-12-19">December 19, 2025</time>
+        <span class="category-tag">Software Engineering</span>
+        <span class="category-tag">Game Development</span>
+        <span class="category-tag">C++</span>
+        <a class="post-tag" href="/#tag=cpp">cpp</a>
+        <a class="post-tag" href="/#tag=procedural-generation">procedural-generation</a>
+        <a class="post-tag" href="/#tag=terrain">terrain</a>
+        <a class="post-tag" href="/#tag=simulation">simulation</a>
+        <a class="post-tag" href="/#tag=opengl">opengl</a>
+        <a class="post-tag" href="/#tag=game-development">game-development</a>
+      </div>
+      <img class="post-hero" src="/assets-blog/only-moving-water-cuts.png" alt="" width="1200" height="675" />
+
+<p>In the scraps from my second engine&#39;s era there are three folders called <code>landscape</code>, two of them dated. One is 22 January 2011 and the other is 24 January 2011.</p>
+<p>Diffing them shows what two days of work were spent on. The earlier one generates terrain. The later one adds water.</p>
+<h2>Diamond-Square, Split Into Its Two Steps</h2>
+<p>The generator is diamond-square, which builds a fractal heightmap on a grid by repeatedly finding the center of a square from its four corners, then finding the edge midpoints from the diamonds that center forms, halving the displacement range at each level.</p>
+<p>There are two implementations in the file. The first is commented out in its entirety, and it recurses:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">void</span><span style="color:#8AADF4;font-style:italic"> terrainSubdivide</span><span style="color:#939AB7">(</span><span style="color:#EED49F;font-style:italic">terrainQuad</span><span style="color:#C6A0F6"> *</span><span style="color:#EE99A0;font-style:italic"> quad</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">    //if(quad->depth &#x3C; maxdepth){</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">    //    ...</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">    //    //random height for center</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">    //    ...</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">    //    //generate diamond heights</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">    //    ...</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">    //    //make some children</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">    //    quad->childTopLeft = new terrainQuad;</span></span></code></pre><p>Center, then edges, then recurse into four children. That&#39;s the obvious structure and it&#39;s wrong for this algorithm. The square step at a given level needs every diamond value at that level to already exist, and a depth-first recursion computes one branch to the bottom before its siblings have produced anything. Edge midpoints end up averaging neighbors that haven&#39;t been generated.</p>
+<p>The version that runs abandons recursion for iteration by level:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">for</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">int</span><span style="color:#CAD3F5"> depth</span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">depth</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">maxdepth</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">depth</span><span style="color:#8BD5CA">++</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#C6A0F6">    if</span><span style="color:#939AB7">(</span><span style="color:#8BD5CA">!</span><span style="color:#CAD3F5">quit</span><span style="color:#939AB7">)</span><span style="color:#8AADF4;font-style:italic"> terrainDiamondStep</span><span style="color:#939AB7">(</span><span style="color:#8BD5CA">&#x26;</span><span style="color:#CAD3F5">rootQuad</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5">depth</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#8AADF4;font-style:italic">    glFlush</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#8AADF4;font-style:italic">    SwapBuffers</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">g_hDC</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#C6A0F6">    if</span><span style="color:#939AB7">(</span><span style="color:#8BD5CA">!</span><span style="color:#CAD3F5">quit</span><span style="color:#939AB7">)</span><span style="color:#8AADF4;font-style:italic"> terrainSquareStep</span><span style="color:#939AB7">(</span><span style="color:#8BD5CA">&#x26;</span><span style="color:#CAD3F5">rootQuad</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5">depth</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#8AADF4;font-style:italic">    glFlush</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#8AADF4;font-style:italic">    SwapBuffers</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">g_hDC</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>Two separate functions, each sweeping the whole quadtree at one depth, alternating, level by level. That&#39;s the correct shape of diamond-square, and arriving at it means having watched the recursive version produce something wrong and worked out why.</p>
+<p>Both functions take a <code>depth</code> argument and walk the tree to find nodes at that level, which is more work than keeping a list per level would be. The structure is right and the traversal is wasteful, which is a fair trade for a generator that runs once.</p>
+<h2>The Generator Draws Itself</h2>
+<p><code>glFlush</code> and <code>SwapBuffers</code> sit between every diamond step and every square step. The terrain appears on screen one level of detail at a time while it&#39;s built.</p>
+<p>That&#39;s the same instinct as the dungeon generator in the game this engine was for, which renders between each of its five passes. Watching a generator run is how the recursive version&#39;s problem becomes visible at all. A wrong heightmap looks like a slightly odd heightmap. A wrong heightmap being built on screen looks like edges failing to line up at a particular level, which points straight at the step that produced them.</p>
+<p>The end of the run prints the word <code>done</code> through the font renderer, which means this was a tool being watched rather than a subroutine being called.</p>
+<h2>The Third Perlin That Didn&#39;t Make It</h2>
+<p>There&#39;s a <code>perlin.cpp</code> in this folder, 238 lines, a <code>Perlin</code> class with a constructor taking octaves, frequency, amplitude, and seed. Three instances are declared globally:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#EED49F;font-style:italic">Perlin</span><span style="color:#8AADF4;font-style:italic"> perlin</span><span style="color:#939AB7">(</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">,</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">,</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">,</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#EED49F;font-style:italic">Perlin</span><span style="color:#8AADF4;font-style:italic"> verticalPerlin</span><span style="color:#939AB7">(</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">,</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">,</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">,</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#EED49F;font-style:italic">Perlin</span><span style="color:#8AADF4;font-style:italic"> horizontalPerlin</span><span style="color:#939AB7">(</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">,</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">,</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">,</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">);</span></span></code></pre><p>All three constructed with zeros. The lines that would configure them are commented out:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#939AB7;font-style:italic">//verticalPerlin.Set(octr,freq,amp,seed);</span></span></code></pre><p>There is exactly one place the noise gets sampled, inside a separate one dimensional midpoint displacement routine:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">r </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> verticalPerlin</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">Get</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">seg</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">posLeft</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">x </span><span style="color:#8BD5CA">+</span><span style="color:#CAD3F5"> newadj</span><span style="color:#939AB7">,</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">);</span></span></code></pre><p>and both calls to that routine are commented out:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#939AB7;font-style:italic">//terrainSplit(&#x26;verticalSlices);</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">//terrainSplit(&#x26;horizontalSlices);</span></span></code></pre><p>So the noise is sampled in a function that never runs, from an object that was never given a frequency. The live path uses <code>rand()</code>:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">float</span><span style="color:#8AADF4;font-style:italic"> terrainRandomHeight</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">float</span><span style="color:#EE99A0;font-style:italic"> maxheight</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#CAD3F5">    r </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> rand</span><span style="color:#939AB7">()</span><span style="color:#8BD5CA"> %</span><span style="color:#F5A97F"> 100</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">    m </span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F"> 1</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#C6A0F6">    if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">r </span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#F5A97F"> 50</span><span style="color:#939AB7">){</span><span style="color:#CAD3F5"> m </span><span style="color:#8BD5CA">=</span><span style="color:#8BD5CA"> -</span><span style="color:#F5A97F">1</span><span style="color:#939AB7">;</span><span style="color:#939AB7"> }</span></span>
+<span class="line"><span style="color:#CAD3F5">    h </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> rand</span><span style="color:#939AB7">()</span><span style="color:#8BD5CA"> %</span><span style="color:#F5A97F"> 1000</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">    h </span><span style="color:#8BD5CA">/=</span><span style="color:#F5A97F"> 1000</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">    h </span><span style="color:#8BD5CA">*=</span><span style="color:#CAD3F5"> maxheight</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#C6A0F6">    return</span><span style="color:#CAD3F5"> h </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> m</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>This is the third project of mine where a Perlin implementation is present in the source tree and does not reach the running program. The first had the reference C implementation with no call site at all. The second had a libnoise Perlin wired into particle forces, which is the one time it worked. This one has a class, three instances, a call site, and a disabled code path around it.</p>
+<p>For diamond-square it doesn&#39;t matter, which is the interesting part. The algorithm generates its own coherence from the halving displacement range, so the randomness underneath it only has to be uncorrelated. Noise would buy determinism and nothing else here, and determinism was already handled:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#8AADF4;font-style:italic">srand</span><span style="color:#939AB7">(</span><span style="color:#F5A97F">123456789</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#8AADF4;font-style:italic">srand</span><span style="color:#939AB7">(</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">);</span></span></code></pre><p>Two seeds, the second winning. Someone was switching between fixed seeds to compare results and left both in.</p>
+<h2>Rain, a Thousand Times</h2>
+<p>The water simulation is the new part, and it&#39;s a second array parallel to the heightmap:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">waterParticles </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> vertIndex</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#C6A0F6">for</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">int</span><span style="color:#CAD3F5"> i</span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">i</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">sortedIndex</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">size</span><span style="color:#939AB7">();</span><span style="color:#CAD3F5">i</span><span style="color:#8BD5CA">++</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#CAD3F5">    waterParticles</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">at</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">sortedIndex</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">at</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">i</span><span style="color:#939AB7">)).</span><span style="color:#CAD3F5">z </span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F"> 0</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>Copy the terrain vertices to get the same size and the same x and y positions, then zero the heights. Water depth is now addressable by the same index as terrain height, which means a vertex&#39;s ground level and its water level are one array lookup apart and no lookup ever has to be searched for.</p>
+<p>Then a thousand iterations of rain and flow:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">for</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">int</span><span style="color:#CAD3F5"> z</span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">z</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#F5A97F">1000</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">z</span><span style="color:#8BD5CA">++</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#C6A0F6">    for</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">int</span><span style="color:#CAD3F5"> i</span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">i</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">sortedIndex</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">size</span><span style="color:#939AB7">();</span><span style="color:#CAD3F5">i</span><span style="color:#8BD5CA">++</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#CAD3F5">        waterParticles</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">at</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">sortedIndex</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">at</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">i</span><span style="color:#939AB7">)).</span><span style="color:#CAD3F5">z </span><span style="color:#8BD5CA">+=</span><span style="color:#F5A97F"> 0.1f</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#939AB7">    }</span></span>
+<span class="line"><span style="color:#CAD3F5">    ...</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>Uniform rainfall on every vertex, which is the right simplification. Real rain isn&#39;t uniform, and making it uniform means whatever channels form are caused by the terrain rather than by where the rain happened to fall. That&#39;s the difference between an erosion simulation and a random gouging.</p>
+<h2>The Sorted Index Is the Trick</h2>
+<p><code>sortedIndex</code> is an ordering of vertices, and the flow loop walks it rather than walking the grid.</p>
+<p>Water flows downhill. If vertices are processed from high to low, then by the time a vertex is considered, everything that could drain into it already has, and the amount of water there is final. One pass does what would otherwise need iterating until nothing changes.</p>
+<p>The flow itself levels a vertex against its lower neighbors:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">left</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">my </span><span style="color:#8BD5CA">&#x26;&#x26;</span><span style="color:#CAD3F5"> vertFamilies</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">at</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">sortedIndex</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">at</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">i</span><span style="color:#939AB7">)).</span><span style="color:#CAD3F5">left </span><span style="color:#8BD5CA">></span><span style="color:#8BD5CA"> -</span><span style="color:#F5A97F">1</span><span style="color:#939AB7">)</span></span>
+<span class="line"><span style="color:#CAD3F5">    waterParticles</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">at</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">vertFamilies</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">at</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">sortedIndex</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">at</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">i</span><span style="color:#939AB7">)).</span><span style="color:#CAD3F5">left</span><span style="color:#939AB7">).</span><span style="color:#CAD3F5">z </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> newavg</span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5">tleft</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">z</span><span style="color:#939AB7">;</span></span></code></pre><p>Each vertex knows its four neighbors through a <code>vertFamilies</code> table of left, right, top, and bottom indices, with <code>-1</code> for absent. That table exists because the quadtree generates vertices through a shared cache rather than as a grid, so adjacency isn&#39;t derivable from an index and has to be stored. Building it is the cost of having generated the terrain as a tree, and it&#39;s the kind of bookkeeping that only becomes necessary once a second system wants to walk the same data a different way.</p>
+<p>Water is redistributed to a common level rather than moved by a flow rate. That&#39;s the standard cheap approach: instead of simulating velocity, assume water instantly finds its level among a vertex and its lower neighbors. It produces pooling correctly and gives up on anything requiring momentum.</p>
+<h2>Only Moving Water Cuts</h2>
+<p>The erosion is four lines:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">for</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">int</span><span style="color:#CAD3F5"> i</span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">i</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">sortedIndex</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">size</span><span style="color:#939AB7">();</span><span style="color:#CAD3F5">i</span><span style="color:#8BD5CA">++</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#C6A0F6">    if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">waterMoving</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">at</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">sortedIndex</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">at</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">i</span><span style="color:#939AB7">))){</span></span>
+<span class="line"><span style="color:#CAD3F5">        vertIndex</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">at</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">sortedIndex</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">at</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">i</span><span style="color:#939AB7">)).</span><span style="color:#CAD3F5">z </span><span style="color:#8BD5CA">-=</span><span style="color:#CAD3F5"> erodeamount</span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5">z</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#939AB7">    }</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p><code>waterMoving</code> is a boolean per vertex, reset every tick, set when that vertex passed water to a neighbor. Terrain is lowered only where the water was moving.</p>
+<p>That single distinction is the core of hydraulic erosion. Standing water in a lake does not carve anything. Water running down a slope does. Separating the two gives channels that deepen where flow concentrates, and basins that fill and stay put, and the branching drainage pattern that makes terrain look like it has a history rather than like it was generated.</p>
+<p>The real model would scale erosion by flow velocity and carry the removed material as sediment to be deposited where the water slows, which is what produces deltas and valley floors. This version erodes by a constant wherever the boolean is true and the material vanishes. It&#39;s the first half of the model, and it&#39;s the half that produces the visible result.</p>
+<p>Two constants control it. Rain is 0.1 per vertex per tick and <code>erodeamount</code> is 0.0001, so water accumulates a thousand times faster than rock is removed. That ratio is the actual tuning parameter, and having it as two separate numbers rather than one means changing how wet the world is and how soft the rock is are independent adjustments.</p>
+<h2>What I&#39;d Change</h2>
+<p>Store the level lists. Both diamond-square steps traverse the whole tree looking for nodes at a given depth, once per level, which turns a linear algorithm into a quadratic one. Keeping a vector of nodes per depth as they&#39;re created would remove it entirely.</p>
+<p>Leave a note beside the noise. Three global <code>Perlin</code> instances constructed with zeros, one call site inside a disabled routine, and the configuration commented out make a switch that only the person who set it can read. A line saying which comparison it belonged to would keep the option and lose the ambiguity.</p>
+<p>Carry sediment. Tracking removed material and depositing it where flow slows is the change that turns this from erosion into an erosion model, and the data structure to hold it is a third array parallel to the two that already exist.</p>
+<p>And derive the neighbor table rather than storing it. The terrain is a regular grid by the time the water runs, whatever the quadtree did to produce it, so left, right, top, and bottom are index arithmetic if the vertices are laid out in grid order.</p>
+<h2>What Transfers</h2>
+<p>Sort by the direction the process flows, then make one pass. Water going downhill through a height-ordered list needs no convergence loop, and the same reframing works for anything with a partial order: dependency resolution, damage propagation, cascading invalidation. The sort is usually cheaper than iterating to a fixed point, and it&#39;s always easier to reason about.</p>
+<p>Draw the generator while it generates. Two of my generators from this period render their intermediate states, and both times it was the thing that made a structural bug visible instead of merely present.</p>
+<p>And find the one distinction that produces the effect. Full hydraulic erosion is a substantial simulation. Lowering terrain only where water moved is a boolean and a subtraction, and it produces the drainage networks that are the entire visual point.</p>
+
+    </article>
+  </main>
+
+
+  <footer>
+    <span class="note"><span class="blink">&#9679;</span> New site in progress</span>
+    <span class="copy">&copy; 2026 Matt Edmondson</span>
+  </footer>
+
+</body>
+</html>

@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tiles by Position, Tiles by Texture | Matt Edmondson</title>
+  <meta name="description" content="Three tile renderers across twenty years. The first indexes by position and blits every cell every frame. The second flips the storage to texture-first, greedy-meshes runs of identical tiles into single quads, and culls per room. The third keeps the layout, drops the merge, and buys a three stage build pipeline with it." />
+  <link rel="canonical" href="https://matthewedmondson.com/blog/tiles-by-position-tiles-by-texture/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Tiles by Position, Tiles by Texture | Matt Edmondson" />
+  <meta property="og:description" content="Three tile renderers across twenty years. The first indexes by position and blits every cell every frame. The second flips the storage to texture-first, greedy-meshes runs of identical tiles into single quads, and culls per room. The third keeps the layout, drops the merge, and buys a three stage build pipeline with it." />
+  <meta property="og:url" content="https://matthewedmondson.com/blog/tiles-by-position-tiles-by-texture/" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Catppuccin Macchiato */
+      --ctp-mauve: #c6a0f6;
+      --ctp-blue: #8aadf4;
+      --ctp-sapphire: #7dc4e4;
+      --ctp-sky: #91d7e3;
+      --ctp-green: #a6da95;
+      --ctp-peach: #f5a97f;
+      --ctp-red: #ed8796;
+      --ctp-yellow: #eed49f;
+      --ctp-lavender: #b7bdf8;
+      --ctp-text: #cad3f5;
+      --ctp-subtext1: #b8c0e0;
+      --ctp-subtext0: #a5adcb;
+      --ctp-overlay1: #8087a2;
+      --ctp-overlay0: #6e738d;
+      --ctp-surface1: #494d64;
+      --ctp-surface0: #363a4f;
+      --ctp-base: #24273a;
+      --ctp-mantle: #1e2030;
+      --ctp-crust: #181926;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--ctp-base);
+      color: var(--ctp-text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(60rem 40rem at 80% -10%, rgba(198, 160, 246, 0.10), transparent 60%),
+        radial-gradient(50rem 40rem at -10% 10%, rgba(138, 173, 244, 0.10), transparent 55%);
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: clamp(3rem, 8vw, 6rem) 1.5rem 2rem;
+    }
+
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin-bottom: 0.9rem;
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 7vw, 3.4rem);
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ctp-lavender);
+      margin-bottom: 0.6rem;
+    }
+
+    .tagline {
+      font-size: 1.15rem;
+      color: var(--ctp-subtext1);
+      margin-bottom: 1.5rem;
+    }
+
+    .tagline .dot { color: var(--ctp-overlay0); padding: 0 0.4rem; }
+
+    section { margin-bottom: 2rem; }
+
+    h2 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--ctp-sapphire);
+      margin-bottom: 0.5rem;
+    }
+
+    p { color: var(--ctp-subtext1); margin-bottom: 1rem; }
+    p:last-child { margin-bottom: 0; }
+
+    a { color: var(--ctp-sapphire); text-decoration: none; transition: color 0.2s; }
+    a:hover { color: var(--ctp-sky); }
+
+    .intro p { color: var(--ctp-text); }
+
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .links a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 1.1rem;
+      border: 1px solid var(--ctp-surface1);
+      border-radius: 8px;
+      color: var(--ctp-text);
+      font-size: 0.92rem;
+      font-weight: 500;
+      background-color: var(--ctp-surface0);
+      transition: border-color 0.2s, transform 0.2s, color 0.2s;
+    }
+
+    .links a:hover {
+      border-color: var(--ctp-lavender);
+      color: var(--ctp-text);
+      transform: translateY(-2px);
+    }
+
+    .links a.primary {
+      background-color: var(--ctp-lavender);
+      border-color: var(--ctp-lavender);
+      color: var(--ctp-crust);
+      font-weight: 600;
+    }
+
+    .links a.primary:hover { background-color: var(--ctp-blue); border-color: var(--ctp-blue); }
+
+    footer {
+      max-width: 720px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 2rem 1.5rem 3rem;
+      border-top: 1px solid var(--ctp-surface0);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .note {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--ctp-overlay0);
+    }
+
+    .note .blink { color: var(--ctp-green); }
+
+    .copy { font-size: 0.8rem; color: var(--ctp-overlay0); }
+  
+    .breadcrumb { margin-bottom: 2rem; font-size: 0.9rem; }
+    .breadcrumb a { color: var(--ctp-overlay1); }
+    .breadcrumb a:hover { color: var(--ctp-sapphire); }
+
+    article h1 { margin-bottom: 0.3em; }
+    article h2 {
+      font-size: 1.5rem;
+      color: var(--ctp-sapphire);
+      margin: 2.5rem 0 0.75rem;
+    }
+    article h3 {
+      font-size: 1.15rem;
+      color: var(--ctp-sky);
+      margin: 2rem 0 0.6rem;
+    }
+
+    /* Series posts share one title, so the part number leads and the subtitle
+       carries what this instalment is actually about. */
+    .series-part {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.5rem;
+    }
+    .post-subtitle {
+      font-size: 1.15rem;
+      line-height: 1.4;
+      color: var(--ctp-subtext0);
+      margin: -0.2rem 0 1.4rem;
+    }
+    .card-subtitle {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      color: var(--ctp-overlay1);
+      margin: 0;
+    }
+
+    .post-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+      margin-bottom: 2.5rem;
+    }
+    .post-meta time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--ctp-overlay1);
+    }
+    .category-tag {
+      font-size: 0.75rem;
+      color: var(--ctp-peach);
+      background-color: var(--ctp-surface0);
+      padding: 0.15rem 0.6rem;
+      border-radius: 4px;
+    }
+    /* Tags sit beside the categories but read quieter, because a post has one or
+       two categories and can have six tags. */
+    .post-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--ctp-subtext0);
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+    }
+
+    /* Index filters. A wrapping bar of pills was unreadable at 14 categories and
+       200 tags, so the controls live in a sidebar where each option gets its own
+       line and its count sits in a column. Below 900px the sidebar slides in. */
+    .writing-layout {
+      display: grid;
+      grid-template-columns: 13.5rem minmax(0, 1fr);
+      gap: 2.2rem;
+      align-items: start;
+    }
+    /* The sidebar sticks and scrolls as one column. Scrolling a single list
+       inside it put a native scrollbar in the middle of the tag section, which
+       cut the list off mid-word and looked like a rendering fault. */
+    .filter-drawer {
+      position: sticky;
+      top: 1.5rem;
+      max-height: calc(100vh - 3rem);
+      overflow-y: auto;
+      padding-right: 0.35rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--ctp-surface1) transparent;
+    }
+    .filter-drawer::-webkit-scrollbar { width: 7px; }
+    .filter-drawer::-webkit-scrollbar-track { background: transparent; }
+    .filter-drawer::-webkit-scrollbar-thumb {
+      background-color: var(--ctp-surface1);
+      border-radius: 4px;
+    }
+    .filter-drawer:hover::-webkit-scrollbar-thumb { background-color: var(--ctp-surface2); }
+    .drawer-head { display: none; }
+    .filter-group { margin-bottom: 1.15rem; }
+    .filter-group h4 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.35rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--ctp-surface0);
+    }
+    .filter-list { display: flex; flex-direction: column; gap: 1px; }
+    /* No inner scroll: the sidebar as a whole is the scroll container. */
+    .filter-opt {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      width: 100%;
+      text-align: left;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.82rem;
+      line-height: 1.25;
+      padding: 0.22rem 0.5rem;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--ctp-subtext0);
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .filter-opt > span:first-child { overflow-wrap: anywhere; }
+    .filter-opt:hover { background-color: var(--ctp-surface0); color: var(--ctp-text); }
+    .filter-opt[aria-pressed="true"] {
+      background-color: var(--ctp-surface0);
+      color: var(--ctp-sapphire);
+      font-weight: 600;
+    }
+    .filter-opt .n {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--ctp-overlay0);
+      flex-shrink: 0;
+    }
+    .filter-opt[aria-pressed="true"] .n { color: var(--ctp-sapphire); }
+    .filter-opt.extra { display: none; }
+    .filter-drawer.expanded .filter-opt.extra { display: flex; }
+    .filter-more {
+      align-self: flex-start;
+      margin-top: 0.35rem;
+      padding: 0.25rem 0.5rem;
+      border: 0;
+      background: transparent;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--ctp-sapphire);
+      cursor: pointer;
+    }
+    .filter-more:hover { text-decoration: underline; }
+    .filter-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--ctp-overlay0);
+      margin: 0;
+      padding-top: 0.7rem;
+      border-top: 1px solid var(--ctp-surface0);
+    }
+    .drawer-toggle { display: none; }
+    .drawer-scrim { display: none; }
+    /* .post-card sets display:flex, which would win over the hidden attribute. */
+    .post-card[hidden] { display: none; }
+    .filter-empty { color: var(--ctp-subtext0); margin: 1rem 0 0; }
+
+    @media (max-width: 900px) {
+      .writing-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      .drawer-toggle {
+        display: inline-block;
+        margin: 0 0 1.2rem;
+        padding: 0.4rem 0.9rem;
+        border-radius: 999px;
+        border: 1px solid var(--ctp-surface1);
+        background-color: var(--ctp-surface0);
+        color: var(--ctp-subtext1);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.78rem;
+        cursor: pointer;
+      }
+      .drawer-scrim {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        background: rgba(24, 25, 38, 0.7);
+      }
+      .drawer-scrim[hidden] { display: none; }
+      .filter-drawer {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 16.5rem;
+        z-index: 45;
+        overflow-y: auto;
+        padding: 1.1rem 1.2rem 2rem;
+        background-color: var(--ctp-mantle);
+        border-right: 1px solid var(--ctp-surface0);
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .filter-drawer.open { transform: none; }
+      .drawer-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.2rem;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.8rem;
+        color: var(--ctp-text);
+      }
+      .filter-drawer { max-height: none; }
+    }
+
+    article ul, article ol { margin: 0 0 1rem 1.4rem; color: var(--ctp-subtext1); }
+    article li { margin-bottom: 0.4rem; }
+    article strong { color: var(--ctp-text); }
+    article hr { border: 0; border-top: 1px solid var(--ctp-surface0); margin: 2.5rem 0; }
+
+    article blockquote {
+      border-left: 3px solid var(--ctp-surface1);
+      padding: 0.2rem 0 0.2rem 1rem;
+      margin: 1.5rem 0;
+      color: var(--ctp-subtext0);
+    }
+    article blockquote p:last-child { margin-bottom: 0; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.88em;
+      background-color: var(--ctp-surface0);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+      color: var(--ctp-peach);
+    }
+    pre {
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 1.5rem 0;
+    }
+    pre code {
+      background: none;
+      padding: 0;
+      color: var(--ctp-text);
+      font-size: 0.85rem;
+      line-height: 1.6;
+    }
+
+    .table-wrap { overflow-x: auto; margin: 1.5rem 0; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+    th, td {
+      border: 1px solid var(--ctp-surface0);
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+    }
+    th { background-color: var(--ctp-surface0); color: var(--ctp-text); }
+    td { color: var(--ctp-subtext1); }
+
+    /* Index cards. The whole card is clickable through a stretched title link,
+       so the thumbnail needs no anchor of its own. */
+    /* The index is a gallery, so it gets more room than an article measure. */
+    main.wide { max-width: 1320px; }
+
+    .post-grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+      gap: 1.4rem;
+    }
+    .post-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      border-radius: 10px;
+      overflow: hidden;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .post-card:hover,
+    .post-card:focus-within {
+      border-color: var(--ctp-surface1);
+      transform: translateY(-2px);
+    }
+    .post-thumb {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background-color: var(--ctp-crust);
+      border-bottom: 1px solid var(--ctp-surface0);
+    }
+    .post-card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      flex: 1;
+      padding: 0.95rem 1.05rem 1.15rem;
+    }
+    .post-card time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: var(--ctp-overlay0);
+    }
+    .post-card h3 { font-size: 1rem; line-height: 1.35; margin: 0; }
+    .post-card h3 a { color: var(--ctp-text); }
+    .post-card:hover h3 a,
+    .post-card h3 a:focus-visible { color: var(--ctp-sapphire); }
+    /* Stretch the title link over the card without nesting interactive elements. */
+    .post-card h3 a::after { content: ""; position: absolute; inset: 0; }
+    .post-card p {
+      font-size: 0.86rem;
+      line-height: 1.5;
+      color: var(--ctp-subtext0);
+      margin: 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .post-hero {
+      display: block;
+      margin-top: 0.4rem;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--ctp-surface0);
+      background-color: var(--ctp-mantle);
+      margin-bottom: 1.8rem;
+    }
+
+    .all-posts { margin-top: 1.5rem; font-size: 0.92rem; }
+
+    .lede {
+      color: var(--ctp-subtext0);
+      margin: 0 0 2.6rem;
+    }
+    .lede a { color: var(--ctp-sapphire); white-space: nowrap; }
+    .writing-heading {
+      font-size: 0.78rem;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.9rem;
+    }
+
+    .draft-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      color: var(--ctp-crust);
+      background-color: var(--ctp-peach);
+      padding: 0.1rem 0.45rem;
+      border-radius: 4px;
+      vertical-align: middle;
+      margin-right: 0.5rem;
+    }
+    .draft-banner {
+      border: 1px solid var(--ctp-peach);
+      background-color: var(--ctp-surface0);
+      border-radius: 8px;
+      padding: 0.7rem 1rem;
+      margin-bottom: 2rem;
+      font-size: 0.88rem;
+      color: var(--ctp-peach);
+    }
+</style>
+  <script defer src="https://insights.ktsu.dev/script.js" data-website-id="d18c9679-2389-4bed-9b70-ebc1cf2bd313" data-domains="matthewedmondson.com" data-exclude-search="true"></script>
+</head>
+<body>
+  <main>
+    <nav class="breadcrumb"><a href="/">&larr; Writing</a></nav>
+    <article>
+      <h1>Tiles by Position, Tiles by Texture</h1>
+      <div class="post-meta">
+        <time datetime="2026-01-05">January 5, 2026</time>
+        <span class="category-tag">Software Engineering</span>
+        <span class="category-tag">Game Development</span>
+        <span class="category-tag">C++</span>
+        <a class="post-tag" href="/#tag=cpp">cpp</a>
+        <a class="post-tag" href="/#tag=opengl">opengl</a>
+        <a class="post-tag" href="/#tag=rendering">rendering</a>
+        <a class="post-tag" href="/#tag=game-engine">game-engine</a>
+        <a class="post-tag" href="/#tag=optimization">optimization</a>
+        <a class="post-tag" href="/#tag=game-development">game-development</a>
+      </div>
+      <img class="post-hero" src="/assets-blog/tiles-by-position-tiles-by-texture.png" alt="" width="1200" height="675" />
+
+<p>Three of my engines draw tile maps. The oldest is a level editor built on the software renderer I was writing around 2006, the second is from 2012, and the third has been going since 2014.</p>
+<p>The interesting thing isn&#39;t that they got better. Between the first and the second, one decision about how to store a tile changes everything downstream. Between the second and the third, an optimization gets dropped and something else is bought with it.</p>
+<h2>The First One Indexes by Position</h2>
+<p>The editor stores its map as a fixed array:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#EED49F">#define</span><span style="color:#8AADF4;font-style:italic"> MAX_TILES</span><span style="color:#F5A97F"> 100</span></span>
+<span class="line"><span style="color:#EED49F">#define</span><span style="color:#8AADF4;font-style:italic"> TILE_WIDTH</span><span style="color:#F5A97F"> 32</span></span>
+<span class="line"><span style="color:#EED49F">#define</span><span style="color:#8AADF4;font-style:italic"> TILE_HEIGHT</span><span style="color:#F5A97F"> 32</span></span>
+<span class="line"><span style="color:#EED49F">#define</span><span style="color:#8AADF4;font-style:italic"> TILESET_COLS</span><span style="color:#F5A97F"> 10</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#C6A0F6">int</span><span style="color:#CAD3F5"> tileArray</span><span style="color:#939AB7">[</span><span style="color:#CAD3F5">MAX_LAYERS</span><span style="color:#939AB7">][</span><span style="color:#CAD3F5">MAP_WIDTH</span><span style="color:#939AB7">][</span><span style="color:#CAD3F5">MAP_HEIGHT</span><span style="color:#939AB7">];</span></span></code></pre><p>Layer, then x, then y, holding an integer tile ID. That&#39;s the arrangement a person pictures a map in, and it&#39;s the obvious one.</p>
+<p>The tile images had already been through a consolidation. Thirty individual files are still in the source, commented out:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#939AB7;font-style:italic">/*CTarga g_tiles[MAX_TILES];</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">g_tiles[0].loadTGA("data/tiles/nothing.tga");</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">g_tiles[1].loadTGA("data/tiles/grass1.tga");</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">...</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">g_tiles[12].loadTGA("data/tiles/deadtree1_0_1.tga");*/</span></span></code></pre><p>replaced by one image:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">CTarga g_tileset</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">g_tileset</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">loadTGA</span><span style="color:#939AB7">(</span><span style="color:#A6DA95">"data/tilesets/default.tga"</span><span style="color:#939AB7">);</span></span></code></pre><p>The dead tree naming gives away why. <code>deadtree1_0_1</code> through <code>deadtree1_3_4</code> is a four by five grid of tiles making one large object, and keeping twenty files for one tree is the point at which a tileset starts looking better than a directory.</p>
+<p>An ID becomes a source rectangle by walking:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">pos</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">x </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> tileId</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#C6A0F6">while</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">pos</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">x </span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5"> TILESET_COLS </span><span style="color:#8BD5CA">>=</span><span style="color:#F5A97F"> 0</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#CAD3F5">    pos</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">x </span><span style="color:#8BD5CA">-=</span><span style="color:#CAD3F5"> TILESET_COLS</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">    pos</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">y</span><span style="color:#8BD5CA">++</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span>
+<span class="line"><span style="color:#CAD3F5">pos</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">x</span><span style="color:#8BD5CA">*=</span><span style="color:#CAD3F5">TILE_WIDTH</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">pos</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">y</span><span style="color:#8BD5CA">*=</span><span style="color:#CAD3F5">TILE_HEIGHT</span><span style="color:#939AB7">;</span></span></code></pre><p>That&#39;s a division and a remainder computed by repeated subtraction. The same pattern turns up again converting mouse coordinates to tile coordinates, so it wasn&#39;t an oversight in one place, it was how division got written before reaching for <code>/</code> and <code>%</code>.</p>
+<p>Then the draw loop:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">for</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">int</span><span style="color:#CAD3F5"> i</span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">i</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">MAX_LAYERS</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">i</span><span style="color:#8BD5CA">++</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#C6A0F6">    for</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">int</span><span style="color:#CAD3F5"> x</span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">x</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">MAP_WIDTH</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">x</span><span style="color:#8BD5CA">++</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#C6A0F6">        for</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">int</span><span style="color:#CAD3F5"> y</span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">y</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">MAP_HEIGHT</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">y</span><span style="color:#8BD5CA">++</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#C6A0F6">            int</span><span style="color:#CAD3F5"> tileType </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> tileArray</span><span style="color:#939AB7">[</span><span style="color:#CAD3F5">i</span><span style="color:#939AB7">][</span><span style="color:#CAD3F5">x</span><span style="color:#939AB7">][</span><span style="color:#CAD3F5">y</span><span style="color:#939AB7">];</span></span>
+<span class="line"><span style="color:#CAD3F5">            ...</span></span>
+<span class="line"><span style="color:#8AADF4;font-style:italic">            renderTile</span><span style="color:#939AB7">(</span><span style="color:#8BD5CA">&#x26;</span><span style="color:#CAD3F5">doubleBuffer</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5">c_viewport</span><span style="color:#939AB7">,</span><span style="color:#8BD5CA"> &#x26;</span><span style="color:#CAD3F5">c_tiles</span><span style="color:#939AB7">,</span><span style="color:#8BD5CA"> &#x26;</span><span style="color:#CAD3F5">g_tileset</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5">tileType</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#939AB7">        }</span></span>
+<span class="line"><span style="color:#939AB7">    }</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>Every layer, every cell, every frame, on the CPU, including the empty ones. There&#39;s no visibility test and no early out for tile zero, and on a software renderer each of those calls is a blit into the back buffer.</p>
+<p>It&#39;s the right shape for the tools available. GDI has no notion of a batch, so there is nothing to group and no benefit to grouping. The only optimization available is doing fewer blits, which is what culling would give, and which this doesn&#39;t do.</p>
+<h2>The Second One Flips the Storage</h2>
+<p>The 2012 engine stores the same information the other way around:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">map</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">string</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> list</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">DungeonTile</span><span style="color:#8BD5CA">>></span><span style="color:#CAD3F5"> unconsolidatedTiles</span><span style="color:#939AB7">[</span><span style="color:#CAD3F5">numLayers</span><span style="color:#939AB7">];</span></span>
+<span class="line"><span style="color:#CAD3F5">map</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">string</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> GLuint</span><span style="color:#8BD5CA">></span><span style="color:#CAD3F5"> vbos</span><span style="color:#939AB7">[</span><span style="color:#CAD3F5">numLayers</span><span style="color:#939AB7">];</span></span></code></pre><p>Texture first, position second, with one vertex buffer per texture per layer. The engine that came after it kept the arrangement:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">typedef</span><span style="color:#CAD3F5"> cmVectorMap</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#EED49F">std</span><span style="color:#939AB7">::</span><span style="color:#CAD3F5">string</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> cmVectorMap</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">Vector3</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> DungeonTile</span><span style="color:#8BD5CA">>></span><span style="color:#CAD3F5"> DungeonLayer</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#C6A0F6">typedef</span><span style="color:#EED49F"> std</span><span style="color:#939AB7">::</span><span style="color:#CAD3F5">vector</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">DungeonLayer</span><span style="color:#8BD5CA">></span><span style="color:#CAD3F5"> DungeonPlane</span><span style="color:#939AB7">;</span></span></code></pre><p>That inversion is the whole batching strategy and it costs nothing. Position-first forces the renderer either to sort before drawing or to change texture constantly, because adjacent cells have no reason to share an image. Texture-first means iteration order is already draw order: bind once, draw everything using it, move on. Neither of the later engines has a sorting step, because neither needs one.</p>
+<p>It only becomes worth doing once the hardware has a concept of a batch. On the software renderer there was nothing to gain, which is why the first engine could keep the intuitive layout without penalty. The moment tiles go into vertex buffers, the layout that reads naturally and the layout that draws efficiently stop being the same, and the storage follows the renderer rather than the reader.</p>
+<h2>And Merges Runs of Them Into Single Quads</h2>
+<p>The 2012 engine then does something neither of its neighbours does. A pass called <code>consolidateTiles</code> walks the tiles of one texture and grows rectangles out of them:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#939AB7;font-style:italic">//horizontal step - iterate to the right until we run out of tiles</span></span>
+<span class="line"><span style="color:#CAD3F5">checkTile </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> tileList</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">find</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">tile</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">second</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">position</span><span style="color:#8BD5CA">+</span><span style="color:#8AADF4;font-style:italic">Vector3</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">tile</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">second</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">size</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">x</span><span style="color:#939AB7">,</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">));</span></span>
+<span class="line"><span style="color:#C6A0F6">while</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">checkTile</span><span style="color:#8BD5CA">!=</span><span style="color:#CAD3F5">tileList</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">end</span><span style="color:#939AB7">()){</span></span>
+<span class="line"><span style="color:#C6A0F6">    if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">closedList</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">find</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">checkTile</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">second</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">position</span><span style="color:#939AB7">)</span><span style="color:#8BD5CA">==</span><span style="color:#CAD3F5">closedList</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">end</span><span style="color:#939AB7">()){</span></span>
+<span class="line"><span style="color:#C6A0F6">        if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">checkTile</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">second</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">angle</span><span style="color:#8BD5CA">==</span><span style="color:#CAD3F5">tile</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">second</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">angle </span><span style="color:#8BD5CA">&#x26;&#x26;</span><span style="color:#CAD3F5"> checkTile</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">second</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">size</span><span style="color:#8BD5CA">==</span><span style="color:#CAD3F5">tile</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">second</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">size</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#CAD3F5">            openList</span><span style="color:#939AB7">[</span><span style="color:#CAD3F5">checkTile</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">second</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">position</span><span style="color:#939AB7">]</span><span style="color:#8BD5CA"> =</span><span style="color:#CAD3F5"> checkTile</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">second</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">            closedList</span><span style="color:#939AB7">[</span><span style="color:#CAD3F5">checkTile</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">second</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">position</span><span style="color:#939AB7">]</span><span style="color:#8BD5CA"> =</span><span style="color:#CAD3F5"> checkTile</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">second</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">            width</span><span style="color:#8BD5CA">++</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#939AB7">        }</span></span>
+<span class="line"><span style="color:#C6A0F6">        else</span><span style="color:#939AB7">{</span><span style="color:#C6A0F6"> break</span><span style="color:#939AB7">;</span><span style="color:#939AB7"> }</span></span>
+<span class="line"><span style="color:#939AB7">    }</span></span>
+<span class="line"><span style="color:#C6A0F6">    else</span><span style="color:#939AB7">{</span><span style="color:#C6A0F6"> break</span><span style="color:#939AB7">;</span><span style="color:#939AB7"> }</span></span>
+<span class="line"><span style="color:#CAD3F5">    checkTile </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> tileList</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">find</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">checkTile</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">second</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">position</span><span style="color:#8BD5CA">+</span><span style="color:#8AADF4;font-style:italic">Vector3</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">checkTile</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">second</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">size</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">x</span><span style="color:#939AB7">,</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">));</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">//vertical step - iterate down checking if entire rows the same width as the first exist</span></span></code></pre><p>Take an unclaimed tile, extend right while the neighbor has the same texture, rotation, and size, then extend down while whole rows of that width are available, mark everything consumed, and emit one quad covering the rectangle.</p>
+<p>That&#39;s greedy meshing. It&#39;s the algorithm voxel engines use to turn a wall of identical blocks into a handful of large faces, and here it&#39;s the two dimensional version on a tile map. A floor of two hundred identical tiles becomes one quad. The <code>openList</code> and <code>closedList</code> naming comes from pathfinding, which is where the traversal was borrowed from.</p>
+<p>Matching on rotation as well as texture is the detail that makes it correct. Two tiles can share an image and be rotated differently, and merging those would silently rotate half the result.</p>
+<h2>Animated Tiles Are Excluded, for a Real Reason</h2>
+<p>The merge is wrapped in a condition:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">if</span><span style="color:#939AB7">(</span><span style="color:#8BD5CA">!</span><span style="color:#CAD3F5">anims</span><span style="color:#939AB7">[</span><span style="color:#CAD3F5">i</span><span style="color:#939AB7">][</span><span style="color:#CAD3F5">newTexture</span><span style="color:#939AB7">].</span><span style="color:#CAD3F5">fps</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">    // ... horizontal and vertical growth ...</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>Tiles whose texture is animated never merge.</p>
+<p>A merged quad covers its rectangle with one set of texture coordinates, which is fine for a static tile because the coordinates are constant. An animated tile advances its coordinates over time, and a merged quad would advance them across the whole rectangle at once, so a four by four patch of animated water would play as one enormous frame rather than sixteen tiles of water. Excluding animated textures costs the merge on exactly the tiles where it would be wrong.</p>
+<p>That&#39;s a correctness constraint discovered by the thing looking wrong, and it&#39;s the sort of exception that usually arrives after the optimization has shipped.</p>
+<h2>And It Culls Before Drawing</h2>
+<p>Each room tests itself against the viewport before drawing anything:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">void</span><span style="color:#EED49F"> DungeonRoom</span><span style="color:#939AB7">::</span><span style="color:#8AADF4;font-style:italic">render</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">int</span><span style="color:#EE99A0;font-style:italic"> layer</span><span style="color:#939AB7">,</span><span style="color:#C6A0F6">int</span><span style="color:#EE99A0;font-style:italic"> layer2</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">    //cull entire room</span></span>
+<span class="line"><span style="color:#C6A0F6">    if</span><span style="color:#939AB7">(</span><span style="color:#8BD5CA">!</span><span style="color:#8AADF4;font-style:italic">boxIntersect</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">cameraManager</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">virtual2DOffset</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5">window</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">size</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5">position</span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5">globalScale</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5">size</span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5">globalScale</span><span style="color:#939AB7">)){</span></span>
+<span class="line"><span style="color:#C6A0F6">        return</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#939AB7">    }</span></span></code></pre><p>The dungeon was generated as discrete rooms, so a room is a natural spatial unit and the rejection is one box test for everything inside it.</p>
+<h2>The Third One Does Neither</h2>
+<p>The current engine builds one mesh per texture per layer:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">for</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">const</span><span style="color:#C6A0F6"> auto</span><span style="color:#8BD5CA">&#x26;</span><span style="color:#939AB7"> [</span><span style="color:#CAD3F5">texture</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> tiles</span><span style="color:#939AB7">]</span><span style="color:#939AB7"> :</span><span style="color:#CAD3F5"> layer</span><span style="color:#939AB7">)</span></span>
+<span class="line"><span style="color:#939AB7">{</span></span>
+<span class="line"><span style="color:#C6A0F6">    if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">tiles</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">size</span><span style="color:#939AB7">())</span></span>
+<span class="line"><span style="color:#939AB7">    {</span></span>
+<span class="line"><span style="color:#EED49F;font-style:italic">        MapMesh</span><span style="color:#CAD3F5"> mesh</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">        mesh</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">AllocateBuffer</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">tiles</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#CAD3F5">        meshList</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">emplace_back</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">std</span><span style="color:#939AB7">::</span><span style="color:#8AADF4;font-style:italic">move</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">mesh</span><span style="color:#939AB7">));</span></span>
+<span class="line"><span style="color:#939AB7">    }</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>and <code>AllocateBuffer</code> writes one quad per tile, six vertices each, no index buffer:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">constexpr</span><span style="color:#C6A0F6"> int</span><span style="color:#CAD3F5"> ElementsPerVert</span><span style="color:#939AB7">{</span><span style="color:#CAD3F5"> VertexSize </span><span style="color:#8BD5CA">+</span><span style="color:#CAD3F5"> UVSize </span><span style="color:#8BD5CA">+</span><span style="color:#CAD3F5"> NormalSize </span><span style="color:#939AB7">};</span><span style="color:#939AB7;font-style:italic">  // 3 + 2 + 3</span></span>
+<span class="line"><span style="color:#C6A0F6">constexpr</span><span style="color:#C6A0F6"> int</span><span style="color:#CAD3F5"> VertsPerQuad</span><span style="color:#939AB7">{</span><span style="color:#F5A97F"> 6</span><span style="color:#939AB7"> };</span></span></code></pre><p>Two triangles as six separate vertices rather than four vertices and six indices, so the buffer carries fifty percent more vertex data than it needs to. Eight floats per vertex on a two dimensional map, three of which are a normal that is the same for every tile.</p>
+<p>And the draw path has no spatial test at all:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">for</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">const</span><span style="color:#C6A0F6"> auto</span><span style="color:#8BD5CA">&#x26;</span><span style="color:#CAD3F5"> layer </span><span style="color:#939AB7">:</span><span style="color:#CAD3F5"> planes</span><span style="color:#939AB7">[</span><span style="color:#CAD3F5">plane</span><span style="color:#939AB7">])</span></span>
+<span class="line"><span style="color:#939AB7">{</span></span>
+<span class="line"><span style="color:#C6A0F6">    for</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">const</span><span style="color:#C6A0F6"> auto</span><span style="color:#8BD5CA">&#x26;</span><span style="color:#CAD3F5"> mesh </span><span style="color:#939AB7">:</span><span style="color:#CAD3F5"> layer</span><span style="color:#939AB7">)</span></span>
+<span class="line"><span style="color:#939AB7">    {</span></span>
+<span class="line"><span style="color:#CAD3F5">        mesh</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">Render</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">cameraOffset</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> scaleFactor</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#939AB7">    }</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>Every mesh in every layer, every frame. The only filtering is <code>m_isolate</code>, which is an editor feature for working on one layer at a time.</p>
+<p>Part of that is fair. The newest map isn&#39;t divided into rooms, so there&#39;s no ready-made spatial unit of the kind the 2012 engine got free from its dungeon generator.</p>
+<p>The partition is there anyway, and the tile code is what builds it. <code>Dungeon::OptimizeTiles</code> runs the recipes, regenerates the meshes, updates the top tiles, and then calls <code>UpdateQuadtree</code>:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">m_quadtree</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">Init</span><span style="color:#939AB7">(</span><span style="color:#8AADF4;font-style:italic">FindBoundingBoxRect</span><span style="color:#939AB7">(),</span><span style="color:#CAD3F5"> m_entities</span><span style="color:#939AB7">,</span><span style="color:#EED49F"> game</span><span style="color:#939AB7">::</span><span style="color:#CAD3F5">quadtreeEntityTarget</span><span style="color:#939AB7">,</span><span style="color:#F5A97F"> 1</span><span style="color:#939AB7">);</span></span></code></pre><p>A <code>cmQuadtree</code> over the map&#39;s bounding box, splitting at eight entities per node. <code>StatePlay</code> queries it every frame against the screen rectangle:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">m_visibleEntities </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> m_quadtree</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">QueryEntities</span><span style="color:#939AB7">(</span><span style="color:#8AADF4;font-style:italic">GetScreenRectInWorldSpace</span><span style="color:#939AB7">());</span></span></code></pre><p>So the engine does cull, against a tree the tile pipeline maintains, and the tile meshes are the one thing that doesn&#39;t consult it. That is a narrower and more awkward gap than a missing partition. The structure is built, kept current, and queried once a frame a few lines away from the loop that draws every mesh unconditionally.</p>
+<h2>What It Got Instead</h2>
+<p>The newest engine spends its structure somewhere else. Tiles exist in three parallel representations:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">cmVectorMap</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">DungeonPlaneType</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> DungeonPlane</span><span style="color:#8BD5CA">></span><span style="color:#CAD3F5"> m_planes</span><span style="color:#939AB7">;</span><span style="color:#939AB7;font-style:italic">        // as authored</span></span>
+<span class="line"><span style="color:#CAD3F5">cmVectorMap</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">DungeonPlaneType</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> DungeonPlane</span><span style="color:#8BD5CA">></span><span style="color:#CAD3F5"> m_bakedPlanes</span><span style="color:#939AB7">;</span><span style="color:#939AB7;font-style:italic">   // after tile recipes</span></span>
+<span class="line"><span style="color:#CAD3F5">cmVectorMap</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">DungeonPlaneType</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> DungeonMeshPlane</span><span style="color:#8BD5CA">></span><span style="color:#CAD3F5"> m_meshPlanes</span><span style="color:#939AB7">;</span><span style="color:#939AB7;font-style:italic"> // as geometry</span></span></code></pre><p>What a person placed, what the autotiler turned it into, and what the GPU gets. Source, intermediate, compiled.</p>
+<p>That separation is why the autotiler can exist. Recipes rewrite <code>m_planes</code> into <code>m_bakedPlanes</code> without destroying what was authored, so a designer can keep editing the tiles they placed rather than the corner pieces the rules produced. <code>RegenerateMeshes</code> then rebuilds the third stage from the second, and the whole thing is a build with two passes.</p>
+<p>Both earlier engines had a single representation, so the tiles they drew were the tiles somebody placed, and an autotiler in either would have had to overwrite them.</p>
+<p>The merge was a per-frame cost saving. The pipeline is a per-edit capability. Losing the first to gain the second is a defensible trade for a game whose maps are small, and it wasn&#39;t necessarily a decision anyone made.</p>
+<h2>The Note in the Margin Points at a Third Axis</h2>
+<p><code>RegenerateMeshes</code> opens with:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#939AB7;font-style:italic">//TODO: generate once big mesh and draw from ranges in it per texture</span></span></code></pre><p>That&#39;s a real optimization and it isn&#39;t the one that got dropped. Merging reduces the number of quads. One buffer with per-texture ranges reduces the number of buffer bindings, leaving the quad count alone. Both are worth doing and they&#39;re independent, and the note suggests the buffer count was what felt expensive at the time.</p>
+<p>Looking at <code>MapMesh::Render</code>, that instinct is probably right. Every mesh sets the projection mode, blend mode, color, depth test, depth mask, texture enable, texture binding, two shader uniforms, and a matrix push and translate. Most of that is identical for every mesh in the map and could be set once by the caller.</p>
+<h2>The Rounding Is Deliberate</h2>
+<p>The translation is rounded:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">gR</span><span style="color:#939AB7">-></span><span style="color:#8AADF4;font-style:italic">MatrixTranslate</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">translation</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">round</span><span style="color:#939AB7">());</span></span></code></pre><p>Snapping the camera to whole pixels. Without it, a pixel art tile map sampled at fractional offsets shimmers as it scrolls, with tile edges flickering between neighboring texels. It&#39;s one call and it&#39;s the difference between a map that scrolls cleanly and one that crawls.</p>
+<h2>What I&#39;d Change</h2>
+<p>Bring back the merge, and keep the animated texture exception with it. The algorithm is about forty lines, it&#39;s already been written and debugged once, and on a map of any size it removes most of the quads.</p>
+<p>Add an index buffer. Four vertices and six indices instead of six vertices removes a third of the buffer, and on a tile map the vertex data is the whole cost.</p>
+<p>Drop the normals. Three floats per vertex holding the same value on a two dimensional map is a quarter of the buffer spent on a constant the shader could hold as a uniform.</p>
+<p>Hoist the render state out of <code>MapMesh::Render</code> and set it once per plane. The only per-mesh state is the texture binding and its size uniform.</p>
+<p>And split the meshes spatially so the quadtree can reach them. A mesh here is all the tiles of one texture in one layer, which is usually spread across the whole map, so testing its bounds against the viewport would almost never reject anything. Building one mesh per texture per quadtree node instead makes each mesh small enough to be worth rejecting, and the tree that would do the rejecting is already built and already current.</p>
+<h2>What Transfers</h2>
+<p>Store the data in the order it will be drawn. Grouping tiles by texture rather than position costs nothing at authoring time and removes the sort, the state changes, and most of the draw calls. The intuitive layout and the fast layout only diverge once the hardware has an opinion, which is why the software renderer was right to keep the array and the two after it were right to abandon it.</p>
+<p>Keep the authored representation separate from the derived one. The autotiler is only possible because the tiles somebody placed still exist after the rules have run, and the same separation is what lets the geometry be rebuilt from scratch whenever either changes.</p>
+<p>And when an optimization has an exception, the exception is usually the interesting part. The merge is textbook. Knowing it must not touch animated textures is the part that came from watching a wall of water play back wrong.</p>
+
+    </article>
+  </main>
+
+
+  <footer>
+    <span class="note"><span class="blink">&#9679;</span> New site in progress</span>
+    <span class="copy">&copy; 2026 Matt Edmondson</span>
+  </footer>
+
+</body>
+</html>

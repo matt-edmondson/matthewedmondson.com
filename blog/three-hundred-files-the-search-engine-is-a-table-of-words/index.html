@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Three Hundred Files (Part 2 of 5) | Matt Edmondson</title>
-  <meta name="description" content="A hand-written inverted index in PHP and MySQL: one table mapping words to ids, another holding word, document and count. The interesting decision is what counts as a document, because a forum thread and every reply under it are indexed as one." />
+  <meta name="description" content="A hand-written inverted index in PHP and MySQL: one table mapping words to ids, another holding word, document, and count. The interesting decision is what counts as a document, because a forum thread and every reply under it are indexed as one." />
   <link rel="canonical" href="https://matthewedmondson.com/blog/three-hundred-files-the-search-engine-is-a-table-of-words/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta property="og:type" content="article" />
   <meta property="og:title" content="Three Hundred Files (Part 2 of 5) | Matt Edmondson" />
-  <meta property="og:description" content="A hand-written inverted index in PHP and MySQL: one table mapping words to ids, another holding word, document and count. The interesting decision is what counts as a document, because a forum thread and every reply under it are indexed as one." />
+  <meta property="og:description" content="A hand-written inverted index in PHP and MySQL: one table mapping words to ids, another holding word, document, and count. The interesting decision is what counts as a document, because a forum thread and every reply under it are indexed as one." />
   <meta property="og:url" content="https://matthewedmondson.com/blog/three-hundred-files-the-search-engine-is-a-table-of-words/" />
   <meta name="twitter:card" content="summary" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -571,7 +571,7 @@
         <a class="post-tag" href="/#tag=algorithms">algorithms</a>
         <a class="post-tag" href="/#tag=archaeology">archaeology</a>
       </div>
-      <img class="post-hero" src="/assets-blog/three-hundred-files-the-search-engine-is-a-table-of-words.jpg" alt="" width="1200" height="675" />
+      <img class="post-hero" src="/assets-blog/three-hundred-files-the-search-engine-is-a-table-of-words.png" alt="" width="1200" height="675" />
 <p>The community site in this series has its own search engine. Not a <code>LIKE &#39;%term%&#39;</code> query, and not MySQL full-text indexing, which existed and would have been the sensible choice. An inverted index, written as content is posted, stored in two tables.</p>
 <p>It is about two hundred lines of PHP, and of everything in this codebase it is the part I would still defend.</p>
 <h2>Two Tables</h2>

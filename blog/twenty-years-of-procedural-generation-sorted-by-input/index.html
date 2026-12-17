@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Twenty Years of Procedural Generation Sorted by Input | Matt Edmondson</title>
+  <meta name="description" content="Eight procedural generation systems across twenty years of my own code, sorted by what the content is a function of. A random parabola, a noise implementation kept on hand, a stored seed, a rejection test, an alphabet with no wrong symbols, a coordinate, a weighted table, and an autotiler whose rules were demonstrated rather than written." />
+  <link rel="canonical" href="https://matthewedmondson.com/blog/twenty-years-of-procedural-generation-sorted-by-input/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Twenty Years of Procedural Generation Sorted by Input | Matt Edmondson" />
+  <meta property="og:description" content="Eight procedural generation systems across twenty years of my own code, sorted by what the content is a function of. A random parabola, a noise implementation kept on hand, a stored seed, a rejection test, an alphabet with no wrong symbols, a coordinate, a weighted table, and an autotiler whose rules were demonstrated rather than written." />
+  <meta property="og:url" content="https://matthewedmondson.com/blog/twenty-years-of-procedural-generation-sorted-by-input/" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Catppuccin Macchiato */
+      --ctp-mauve: #c6a0f6;
+      --ctp-blue: #8aadf4;
+      --ctp-sapphire: #7dc4e4;
+      --ctp-sky: #91d7e3;
+      --ctp-green: #a6da95;
+      --ctp-peach: #f5a97f;
+      --ctp-red: #ed8796;
+      --ctp-yellow: #eed49f;
+      --ctp-lavender: #b7bdf8;
+      --ctp-text: #cad3f5;
+      --ctp-subtext1: #b8c0e0;
+      --ctp-subtext0: #a5adcb;
+      --ctp-overlay1: #8087a2;
+      --ctp-overlay0: #6e738d;
+      --ctp-surface1: #494d64;
+      --ctp-surface0: #363a4f;
+      --ctp-base: #24273a;
+      --ctp-mantle: #1e2030;
+      --ctp-crust: #181926;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--ctp-base);
+      color: var(--ctp-text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(60rem 40rem at 80% -10%, rgba(198, 160, 246, 0.10), transparent 60%),
+        radial-gradient(50rem 40rem at -10% 10%, rgba(138, 173, 244, 0.10), transparent 55%);
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: clamp(3rem, 8vw, 6rem) 1.5rem 2rem;
+    }
+
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin-bottom: 0.9rem;
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 7vw, 3.4rem);
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ctp-lavender);
+      margin-bottom: 0.6rem;
+    }
+
+    .tagline {
+      font-size: 1.15rem;
+      color: var(--ctp-subtext1);
+      margin-bottom: 1.5rem;
+    }
+
+    .tagline .dot { color: var(--ctp-overlay0); padding: 0 0.4rem; }
+
+    section { margin-bottom: 2rem; }
+
+    h2 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--ctp-sapphire);
+      margin-bottom: 0.5rem;
+    }
+
+    p { color: var(--ctp-subtext1); margin-bottom: 1rem; }
+    p:last-child { margin-bottom: 0; }
+
+    a { color: var(--ctp-sapphire); text-decoration: none; transition: color 0.2s; }
+    a:hover { color: var(--ctp-sky); }
+
+    .intro p { color: var(--ctp-text); }
+
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .links a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 1.1rem;
+      border: 1px solid var(--ctp-surface1);
+      border-radius: 8px;
+      color: var(--ctp-text);
+      font-size: 0.92rem;
+      font-weight: 500;
+      background-color: var(--ctp-surface0);
+      transition: border-color 0.2s, transform 0.2s, color 0.2s;
+    }
+
+    .links a:hover {
+      border-color: var(--ctp-lavender);
+      color: var(--ctp-text);
+      transform: translateY(-2px);
+    }
+
+    .links a.primary {
+      background-color: var(--ctp-lavender);
+      border-color: var(--ctp-lavender);
+      color: var(--ctp-crust);
+      font-weight: 600;
+    }
+
+    .links a.primary:hover { background-color: var(--ctp-blue); border-color: var(--ctp-blue); }
+
+    footer {
+      max-width: 720px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 2rem 1.5rem 3rem;
+      border-top: 1px solid var(--ctp-surface0);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .note {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--ctp-overlay0);
+    }
+
+    .note .blink { color: var(--ctp-green); }
+
+    .copy { font-size: 0.8rem; color: var(--ctp-overlay0); }
+  
+    .breadcrumb { margin-bottom: 2rem; font-size: 0.9rem; }
+    .breadcrumb a { color: var(--ctp-overlay1); }
+    .breadcrumb a:hover { color: var(--ctp-sapphire); }
+
+    article h1 { margin-bottom: 0.3em; }
+    article h2 {
+      font-size: 1.5rem;
+      color: var(--ctp-sapphire);
+      margin: 2.5rem 0 0.75rem;
+    }
+    article h3 {
+      font-size: 1.15rem;
+      color: var(--ctp-sky);
+      margin: 2rem 0 0.6rem;
+    }
+
+    /* Series posts share one title, so the part number leads and the subtitle
+       carries what this instalment is actually about. */
+    .series-part {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.5rem;
+    }
+    .post-subtitle {
+      font-size: 1.15rem;
+      line-height: 1.4;
+      color: var(--ctp-subtext0);
+      margin: -0.2rem 0 1.4rem;
+    }
+    .card-subtitle {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      color: var(--ctp-overlay1);
+      margin: 0;
+    }
+
+    .post-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+      margin-bottom: 2.5rem;
+    }
+    .post-meta time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--ctp-overlay1);
+    }
+    .category-tag {
+      font-size: 0.75rem;
+      color: var(--ctp-peach);
+      background-color: var(--ctp-surface0);
+      padding: 0.15rem 0.6rem;
+      border-radius: 4px;
+    }
+    /* Tags sit beside the categories but read quieter, because a post has one or
+       two categories and can have six tags. */
+    .post-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--ctp-subtext0);
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+    }
+
+    /* Index filters. A wrapping bar of pills was unreadable at 14 categories and
+       200 tags, so the controls live in a sidebar where each option gets its own
+       line and its count sits in a column. Below 900px the sidebar slides in. */
+    .writing-layout {
+      display: grid;
+      grid-template-columns: 13.5rem minmax(0, 1fr);
+      gap: 2.2rem;
+      align-items: start;
+    }
+    /* The sidebar sticks and scrolls as one column. Scrolling a single list
+       inside it put a native scrollbar in the middle of the tag section, which
+       cut the list off mid-word and looked like a rendering fault. */
+    .filter-drawer {
+      position: sticky;
+      top: 1.5rem;
+      max-height: calc(100vh - 3rem);
+      overflow-y: auto;
+      padding-right: 0.35rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--ctp-surface1) transparent;
+    }
+    .filter-drawer::-webkit-scrollbar { width: 7px; }
+    .filter-drawer::-webkit-scrollbar-track { background: transparent; }
+    .filter-drawer::-webkit-scrollbar-thumb {
+      background-color: var(--ctp-surface1);
+      border-radius: 4px;
+    }
+    .filter-drawer:hover::-webkit-scrollbar-thumb { background-color: var(--ctp-surface2); }
+    .drawer-head { display: none; }
+    .filter-group { margin-bottom: 1.15rem; }
+    .filter-group h4 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.35rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--ctp-surface0);
+    }
+    .filter-list { display: flex; flex-direction: column; gap: 1px; }
+    /* No inner scroll: the sidebar as a whole is the scroll container. */
+    .filter-opt {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      width: 100%;
+      text-align: left;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.82rem;
+      line-height: 1.25;
+      padding: 0.22rem 0.5rem;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--ctp-subtext0);
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .filter-opt > span:first-child { overflow-wrap: anywhere; }
+    .filter-opt:hover { background-color: var(--ctp-surface0); color: var(--ctp-text); }
+    .filter-opt[aria-pressed="true"] {
+      background-color: var(--ctp-surface0);
+      color: var(--ctp-sapphire);
+      font-weight: 600;
+    }
+    .filter-opt .n {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--ctp-overlay0);
+      flex-shrink: 0;
+    }
+    .filter-opt[aria-pressed="true"] .n { color: var(--ctp-sapphire); }
+    .filter-opt.extra { display: none; }
+    .filter-drawer.expanded .filter-opt.extra { display: flex; }
+    .filter-more {
+      align-self: flex-start;
+      margin-top: 0.35rem;
+      padding: 0.25rem 0.5rem;
+      border: 0;
+      background: transparent;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--ctp-sapphire);
+      cursor: pointer;
+    }
+    .filter-more:hover { text-decoration: underline; }
+    .filter-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--ctp-overlay0);
+      margin: 0;
+      padding-top: 0.7rem;
+      border-top: 1px solid var(--ctp-surface0);
+    }
+    .drawer-toggle { display: none; }
+    .drawer-scrim { display: none; }
+    /* .post-card sets display:flex, which would win over the hidden attribute. */
+    .post-card[hidden] { display: none; }
+    .filter-empty { color: var(--ctp-subtext0); margin: 1rem 0 0; }
+
+    @media (max-width: 900px) {
+      .writing-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      .drawer-toggle {
+        display: inline-block;
+        margin: 0 0 1.2rem;
+        padding: 0.4rem 0.9rem;
+        border-radius: 999px;
+        border: 1px solid var(--ctp-surface1);
+        background-color: var(--ctp-surface0);
+        color: var(--ctp-subtext1);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.78rem;
+        cursor: pointer;
+      }
+      .drawer-scrim {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        background: rgba(24, 25, 38, 0.7);
+      }
+      .drawer-scrim[hidden] { display: none; }
+      .filter-drawer {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 16.5rem;
+        z-index: 45;
+        overflow-y: auto;
+        padding: 1.1rem 1.2rem 2rem;
+        background-color: var(--ctp-mantle);
+        border-right: 1px solid var(--ctp-surface0);
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .filter-drawer.open { transform: none; }
+      .drawer-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.2rem;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.8rem;
+        color: var(--ctp-text);
+      }
+      .filter-drawer { max-height: none; }
+    }
+
+    article ul, article ol { margin: 0 0 1rem 1.4rem; color: var(--ctp-subtext1); }
+    article li { margin-bottom: 0.4rem; }
+    article strong { color: var(--ctp-text); }
+    article hr { border: 0; border-top: 1px solid var(--ctp-surface0); margin: 2.5rem 0; }
+
+    article blockquote {
+      border-left: 3px solid var(--ctp-surface1);
+      padding: 0.2rem 0 0.2rem 1rem;
+      margin: 1.5rem 0;
+      color: var(--ctp-subtext0);
+    }
+    article blockquote p:last-child { margin-bottom: 0; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.88em;
+      background-color: var(--ctp-surface0);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+      color: var(--ctp-peach);
+    }
+    pre {
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 1.5rem 0;
+    }
+    pre code {
+      background: none;
+      padding: 0;
+      color: var(--ctp-text);
+      font-size: 0.85rem;
+      line-height: 1.6;
+    }
+
+    .table-wrap { overflow-x: auto; margin: 1.5rem 0; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+    th, td {
+      border: 1px solid var(--ctp-surface0);
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+    }
+    th { background-color: var(--ctp-surface0); color: var(--ctp-text); }
+    td { color: var(--ctp-subtext1); }
+
+    /* Index cards. The whole card is clickable through a stretched title link,
+       so the thumbnail needs no anchor of its own. */
+    /* The index is a gallery, so it gets more room than an article measure. */
+    main.wide { max-width: 1320px; }
+
+    .post-grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+      gap: 1.4rem;
+    }
+    .post-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      border-radius: 10px;
+      overflow: hidden;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .post-card:hover,
+    .post-card:focus-within {
+      border-color: var(--ctp-surface1);
+      transform: translateY(-2px);
+    }
+    .post-thumb {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background-color: var(--ctp-crust);
+      border-bottom: 1px solid var(--ctp-surface0);
+    }
+    .post-card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      flex: 1;
+      padding: 0.95rem 1.05rem 1.15rem;
+    }
+    .post-card time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: var(--ctp-overlay0);
+    }
+    .post-card h3 { font-size: 1rem; line-height: 1.35; margin: 0; }
+    .post-card h3 a { color: var(--ctp-text); }
+    .post-card:hover h3 a,
+    .post-card h3 a:focus-visible { color: var(--ctp-sapphire); }
+    /* Stretch the title link over the card without nesting interactive elements. */
+    .post-card h3 a::after { content: ""; position: absolute; inset: 0; }
+    .post-card p {
+      font-size: 0.86rem;
+      line-height: 1.5;
+      color: var(--ctp-subtext0);
+      margin: 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .post-hero {
+      display: block;
+      margin-top: 0.4rem;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--ctp-surface0);
+      background-color: var(--ctp-mantle);
+      margin-bottom: 1.8rem;
+    }
+
+    .all-posts { margin-top: 1.5rem; font-size: 0.92rem; }
+
+    .lede {
+      color: var(--ctp-subtext0);
+      margin: 0 0 2.6rem;
+    }
+    .lede a { color: var(--ctp-sapphire); white-space: nowrap; }
+    .writing-heading {
+      font-size: 0.78rem;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.9rem;
+    }
+
+    .draft-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      color: var(--ctp-crust);
+      background-color: var(--ctp-peach);
+      padding: 0.1rem 0.45rem;
+      border-radius: 4px;
+      vertical-align: middle;
+      margin-right: 0.5rem;
+    }
+    .draft-banner {
+      border: 1px solid var(--ctp-peach);
+      background-color: var(--ctp-surface0);
+      border-radius: 8px;
+      padding: 0.7rem 1rem;
+      margin-bottom: 2rem;
+      font-size: 0.88rem;
+      color: var(--ctp-peach);
+    }
+</style>
+  <script defer src="https://insights.ktsu.dev/script.js" data-website-id="d18c9679-2389-4bed-9b70-ebc1cf2bd313" data-domains="matthewedmondson.com" data-exclude-search="true"></script>
+</head>
+<body>
+  <main>
+    <nav class="breadcrumb"><a href="/">&larr; Writing</a></nav>
+    <article>
+      <h1>Twenty Years of Procedural Generation Sorted by Input</h1>
+      <div class="post-meta">
+        <time datetime="2025-12-20">December 20, 2025</time>
+        <span class="category-tag">Software Engineering</span>
+        <span class="category-tag">Game Development</span>
+        <span class="category-tag">C++</span>
+        <a class="post-tag" href="/#tag=cpp">cpp</a>
+        <a class="post-tag" href="/#tag=procedural-generation">procedural-generation</a>
+        <a class="post-tag" href="/#tag=game-engine">game-engine</a>
+        <a class="post-tag" href="/#tag=noise">noise</a>
+        <a class="post-tag" href="/#tag=tools">tools</a>
+        <a class="post-tag" href="/#tag=game-development">game-development</a>
+      </div>
+      <img class="post-hero" src="/assets-blog/twenty-years-of-procedural-generation-sorted-by-input.jpg" alt="" width="1200" height="675" />
+
+<p>Going back through twenty years of my own code for other reasons, I kept running into procedural generation. Never as a headline feature. Always as a technique that appeared, got used for one thing, and moved on.</p>
+<p>Laid out together, the instances aren&#39;t variations on one idea. They&#39;re eight distinct approaches, and what separates them is what the generated content is a function of. That turns out to be the decision everything else follows from: how much content is available, whether it can be reproduced, and who is able to change it.</p>
+<h2>2004: A Formula With Random Parameters</h2>
+<p>The earliest one is a line in the changelog of a Visual Basic shooter I wrote at seventeen:</p>
+<blockquote>
+<p>The enemys movement is determined by a random parabolic expression allowing it to move in smooth curves</p>
+</blockquote>
+<p>Content as a function of a formula&#39;s parameters. Roll the coefficients, and the path is smooth because parabolas are smooth, and different each time because the coefficients differ.</p>
+<p>That&#39;s the cheapest form of the technique and it holds up. The output inherits the properties of the formula, so smoothness arrives for free rather than being enforced afterward. It&#39;s the whole argument for parameterizing a curve instead of generating a path point by point and then trying to smooth it.</p>
+<p>What it lacks is reproducibility. The coefficients are rolled and discarded, so an enemy never flies the same arc twice, and a path that looked wrong can&#39;t be recovered to find out why.</p>
+<h2>2010: A File That Was Never Called</h2>
+<p>The next engine contains <code>perlin.c</code> and a twenty-eight line <code>perlin.h</code> of macros and declarations, with the attribution intact:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#939AB7;font-style:italic">/* Coherent noise function over 1, 2 or 3 dimensions */</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">/* (copyright Ken Perlin) */</span></span></code></pre><p>The reference implementation, from Perlin. It&#39;s included from the main header. There&#39;s no call site anywhere in the sources.</p>
+<p>Somebody read about noise, understood it was the thing to have, found the canonical implementation, and put it in the project before there was a use for it. That&#39;s a real stage in learning a technique, and I am recording it as one, because the distance between knowing a technique exists and knowing what to do with it is wider than it looks from either end.</p>
+<h2>2012: A Seed Stored Instead of an Outcome</h2>
+<p>Two engines later, the particle system. Each particle carries two integers:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">int</span><span style="color:#CAD3F5"> seed1</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#C6A0F6">int</span><span style="color:#CAD3F5"> seed2</span><span style="color:#939AB7">;</span></span></code></pre><p>Everything varied about a particle is derived from those rather than stored, which I&#39;ve written about separately. The noise force is the part that matters here:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">force</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">perlin</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">SetSeed</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">particle</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">seed1</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#C6A0F6">float</span><span style="color:#CAD3F5"> valx </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> force</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">perlin</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">GetValue</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">particle</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">age</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> delayTimer</span><span style="color:#8BD5CA">*</span><span style="color:#F5A97F">0.1f</span><span style="color:#939AB7">,</span><span style="color:#F5A97F"> 0</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#CAD3F5">force</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">perlin</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">SetSeed</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">particle</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">seed2</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#C6A0F6">float</span><span style="color:#CAD3F5"> valy </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> force</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">perlin</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">GetValue</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">particle</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">age</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> delayTimer</span><span style="color:#8BD5CA">*</span><span style="color:#F5A97F">0.1f</span><span style="color:#939AB7">,</span><span style="color:#F5A97F"> 0</span><span style="color:#939AB7">);</span></span></code></pre><p>Each particle gets its own noise field, seeded from its own stored seed, and samples that field along its own age. A particle&#39;s turbulence is therefore a smooth curve unique to it, continuous across its lifetime, and identical every time that particle is evaluated.</p>
+<p>Two ideas combined. The particle doesn&#39;t jitter, because noise sampled along a line is smooth. It doesn&#39;t match its neighbors, because their seeds differ. And it reproduces exactly, because nothing is rolled during the update.</p>
+<p>Four hundred lines away in the same file, the spawn path does this:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">float</span><span style="color:#CAD3F5"> valx </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> force</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">perlin</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">GetValue</span><span style="color:#939AB7">(</span><span style="color:#8AADF4;font-style:italic">randomFloat</span><span style="color:#939AB7">(</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">,</span><span style="color:#F5A97F">2</span><span style="color:#939AB7">),</span><span style="color:#F5A97F"> 0</span><span style="color:#939AB7">,</span><span style="color:#F5A97F"> 0</span><span style="color:#939AB7">);</span></span></code></pre><p>Sampling the noise field at a random position, which uses noise as a random number generator. That&#39;s the one job noise does worse than <code>rand</code>, because it costs more and the values it returns are correlated in a way nothing here benefits from. Both call sites sit in the same class, written by the same person, probably in the same week. The technique was understood in one place and not the other, which is what partial understanding looks like from the inside.</p>
+<h2>Noise Sampled Along Time</h2>
+<p>The continuous-signal idea turns up on its own twice more.</p>
+<p>A glitch shader samples noise along time and thresholds it, so the effect sits at zero most of the time and occasionally ramps in and back out. Irregular timing, variable magnitude, and variable duration, all falling out of the signal itself rather than being specified.</p>
+<p>And in a testbed, a vignette:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">float</span><span style="color:#CAD3F5"> fVignetteAlpha </span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F"> 0.75f</span><span style="color:#8BD5CA"> +</span><span style="color:#939AB7"> ((</span><span style="color:#C6A0F6">float</span><span style="color:#939AB7">)</span><span style="color:#CAD3F5">m_perlin</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">noise</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">m_fPerlinTimer</span><span style="color:#939AB7">,</span><span style="color:#F5A97F"> 1.0f</span><span style="color:#939AB7">,</span><span style="color:#F5A97F"> 1.0f</span><span style="color:#939AB7">)</span></span>
+<span class="line"><span style="color:#8BD5CA">                              +</span><span style="color:#939AB7"> (</span><span style="color:#C6A0F6">float</span><span style="color:#939AB7">)</span><span style="color:#CAD3F5">m_perlin</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">noise</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">m_fPerlinTimer </span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F"> 5.0f</span><span style="color:#939AB7">,</span><span style="color:#F5A97F"> 1.0f</span><span style="color:#939AB7">,</span><span style="color:#F5A97F"> 1.0f</span><span style="color:#939AB7">))</span><span style="color:#8BD5CA"> *</span><span style="color:#F5A97F"> 0.25f</span><span style="color:#939AB7">;</span></span></code></pre><p>Two samples of the same field at different rates, summed. The fast term gives flicker, the slow term gives drift, and together they give a light that flickers while slowly brightening and dimming. That&#39;s octaves, written out by hand as two terms, and for a vignette two is enough.</p>
+<p>It&#39;s wrapped in an <code>#if(0)</code>, which in this codebase is the ordinary way to park an effect while comparing it against not having it.</p>
+<h2>A Seed Plus a Test It Has to Pass</h2>
+<p>The same engine&#39;s game is a dungeon crawler, and its generator is the one place in any of this where the word appears in the code:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">void</span><span style="color:#EED49F"> Dungeon</span><span style="color:#939AB7">::</span><span style="color:#8AADF4;font-style:italic">pcg</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#C6A0F6">void</span><span style="color:#EED49F"> Dungeon</span><span style="color:#939AB7">::</span><span style="color:#8AADF4;font-style:italic">pcgRooms</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#C6A0F6">void</span><span style="color:#EED49F"> Dungeon</span><span style="color:#939AB7">::</span><span style="color:#8AADF4;font-style:italic">pcgDoors</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#C6A0F6">void</span><span style="color:#EED49F"> Dungeon</span><span style="color:#939AB7">::</span><span style="color:#8AADF4;font-style:italic">pcgRoomCull</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#C6A0F6">void</span><span style="color:#EED49F"> Dungeon</span><span style="color:#939AB7">::</span><span style="color:#8AADF4;font-style:italic">pcgDoorCull</span><span style="color:#939AB7">();</span></span></code></pre><p>The driver is a loop that throws work away:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">while</span><span style="color:#939AB7">((</span><span style="color:#CAD3F5">currentDepth </span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5"> minDepth </span><span style="color:#8BD5CA">||</span><span style="color:#CAD3F5"> currentRooms </span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5"> minRooms</span><span style="color:#939AB7">)</span><span style="color:#8BD5CA"> &#x26;&#x26;</span><span style="color:#CAD3F5"> dungeonTries</span><span style="color:#8BD5CA">++</span><span style="color:#8BD5CA"> &#x3C;</span><span style="color:#F5A97F"> 100</span><span style="color:#939AB7">){</span></span></code></pre><p>Generate a complete dungeon, measure it, and if it&#39;s too shallow or too small, discard the whole thing and generate another. Up to a hundred times, and then take whatever the hundredth attempt produced.</p>
+<p>That&#39;s rejection sampling, and it&#39;s what makes constraints expressible when the generator itself can&#39;t be made to guarantee them. Writing a room placer that always produces a dungeon at least six rooms deep is hard. Writing one that usually does, then measuring, is easy, and the measurement is code that has to exist anyway.</p>
+<p>The retry limit is the part that matters. An unbounded version deadlocks on any constraint combination that happens to be unsatisfiable, at generation time, on a machine that isn&#39;t the developer&#39;s. Capping it at a hundred converts a hang into a slightly disappointing dungeon.</p>
+<p>The culling pass uses the same shape at a smaller scale. It runs the pathfinder from the entrance to every room, and deletes anything it can&#39;t reach:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">for</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">int</span><span style="color:#CAD3F5"> i</span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F">1</span><span style="color:#939AB7">;</span><span style="color:#CAD3F5">i</span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5">rooms</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">size</span><span style="color:#939AB7">();</span><span style="color:#CAD3F5">i</span><span style="color:#8BD5CA">++</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#C6A0F6">    if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">path_success</span><span style="color:#939AB7">[</span><span style="color:#CAD3F5">rooms</span><span style="color:#939AB7">[</span><span style="color:#CAD3F5">i</span><span style="color:#939AB7">].</span><span style="color:#CAD3F5">roomId</span><span style="color:#939AB7">]</span><span style="color:#8BD5CA">!=</span><span style="color:#F5A97F">1</span><span style="color:#939AB7">){</span></span>
+<span class="line"><span style="color:#CAD3F5">        rooms</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">erase</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">rooms</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">begin</span><span style="color:#939AB7">()</span><span style="color:#8BD5CA">+</span><span style="color:#CAD3F5">i</span><span style="color:#939AB7">);</span></span></code></pre><p>Then repeats until a pass removes nothing. Connectivity isn&#39;t produced by the placement algorithm, it&#39;s produced by deleting everything that fails it. Repairing a disconnected room means deciding where a corridor should go and whether that corridor breaks something else. Deleting it is one line and can&#39;t be wrong.</p>
+<p>Room contents follow their own seed, and difficulty comes from position in the graph rather than from anything spatial:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#8AADF4;font-style:italic">srand</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">seed</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#CAD3F5">...</span></span>
+<span class="line"><span style="color:#C6A0F6">if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">depth </span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#F5A97F"> 2</span><span style="color:#939AB7">){</span><span style="color:#CAD3F5"> chanceSlime </span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F"> 10</span><span style="color:#939AB7">;</span><span style="color:#939AB7"> }</span></span>
+<span class="line"><span style="color:#C6A0F6">else</span><span style="color:#C6A0F6"> if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">depth </span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#F5A97F"> 4</span><span style="color:#939AB7">){</span><span style="color:#CAD3F5"> chanceSlime </span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F"> 5</span><span style="color:#939AB7">;</span><span style="color:#939AB7"> }</span></span></code></pre><p><code>depth</code> is how far the room is from the entrance along the room graph, which the pathfinder already computed. Using graph distance rather than physical distance is right, because what makes a room feel deep is how many doors were opened to reach it.</p>
+<p>The weights themselves are barely tuned. Three of the four enemy types sit at zero at every depth, and the one that&#39;s populated gets less likely further in. The mechanism is complete and the numbers are placeholders, which is what a system looks like when it was built ahead of the content it was for.</p>
+<h2>An Alphabet With No Wrong Symbols</h2>
+<p>A rhythm game I built in a twelve hour jam that same year composes its own music, and picks each note like this:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">pitch </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> Random</span><span style="color:#8BD5CA">.</span><span style="color:#8AADF4;font-style:italic">Range</span><span style="color:#939AB7">(</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> spawnerArray</span><span style="color:#8BD5CA">.</span><span style="color:#CAD3F5">Length</span><span style="color:#939AB7">);</span></span></code></pre><p>An unguarded uniform pick with no scale, no constraint, and no correction afterward. It&#39;s listenable because the five sounds it can reach are <code>e</code>, <code>g</code>, <code>b</code>, <code>g2</code>, and <code>b2</code>, an E minor triad plus two octaves, so every note is consonant with every other one.</p>
+<p>The generator contains no music theory. All of it sits upstream, in the decision about which five files to record, and the selection code inherits it by having nothing else available to choose.</p>
+<p>That&#39;s the mirror image of the dungeon generator&#39;s approach. Rejection sampling produces anything and throws away what fails a test, which needs a test that&#39;s cheap to run. Constraining the alphabet needs no test at all, because there&#39;s no invalid output to detect. Which one fits depends on whether correctness is easier to measure or easier to guarantee, and musical consonance is much easier to guarantee than to measure.</p>
+<p>Note lengths in the same generator go the other way, through a remap rather than a constraint: a roll of one to eight is bent onto whole, half, quarter, and eighth notes by a table that changes with difficulty. The set of legal durations never changes, only how often each one comes up, which is why the game speeds up without ever leaving the beat grid.</p>
+<h2>A Coordinate That Is Its Own Seed</h2>
+<p>The starfield takes the seed idea to its limit. A chunk&#39;s identifier seeds its own contents, the identifier is a packed coordinate, and a galaxy of billions of chunks exists with none of it stored.</p>
+<p>The step up from the particle system is that the seed isn&#39;t stored either. A particle keeps two integers. A chunk keeps nothing, because its seed is where it is. That&#39;s the difference between content that scales with memory and content that doesn&#39;t scale with anything.</p>
+<p>The constraint is that everything has to be derivable from position alone. Nothing can accumulate, nothing can be edited, and nothing can respond to what happened there earlier, because there&#39;s no there to write to.</p>
+<h2>A Table Somebody Weighted</h2>
+<p>The current engine generates in a way that isn&#39;t algorithmic at all. Tiles carry weighted lists:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#939AB7">{</span><span style="color:#939AB7"> "</span><span style="color:#8AADF4">name</span><span style="color:#939AB7">"</span><span style="color:#939AB7">:</span><span style="color:#A6DA95"> "grass"</span><span style="color:#939AB7">,</span></span>
+<span class="line"><span style="color:#939AB7">  "</span><span style="color:#8AADF4">entitySpawn</span><span style="color:#939AB7">"</span><span style="color:#939AB7">:</span><span style="color:#939AB7"> [</span></span>
+<span class="line"><span style="color:#939AB7">    {</span><span style="color:#939AB7"> "</span><span style="color:#8AADF4">name</span><span style="color:#939AB7">"</span><span style="color:#939AB7">:</span><span style="color:#A6DA95"> ""</span><span style="color:#939AB7">,</span><span style="color:#939AB7">         "</span><span style="color:#8AADF4">probability</span><span style="color:#939AB7">"</span><span style="color:#939AB7">:</span><span style="color:#F5A97F"> 100</span><span style="color:#939AB7"> },</span></span>
+<span class="line"><span style="color:#939AB7">    {</span><span style="color:#939AB7"> "</span><span style="color:#8AADF4">name</span><span style="color:#939AB7">"</span><span style="color:#939AB7">:</span><span style="color:#A6DA95"> "Rock"</span><span style="color:#939AB7">,</span><span style="color:#939AB7">     "</span><span style="color:#8AADF4">probability</span><span style="color:#939AB7">"</span><span style="color:#939AB7">:</span><span style="color:#F5A97F"> 1</span><span style="color:#939AB7"> },</span></span>
+<span class="line"><span style="color:#939AB7">    {</span><span style="color:#939AB7"> "</span><span style="color:#8AADF4">name</span><span style="color:#939AB7">"</span><span style="color:#939AB7">:</span><span style="color:#A6DA95"> "Tree"</span><span style="color:#939AB7">,</span><span style="color:#939AB7">     "</span><span style="color:#8AADF4">probability</span><span style="color:#939AB7">"</span><span style="color:#939AB7">:</span><span style="color:#F5A97F"> 1</span><span style="color:#939AB7"> },</span></span>
+<span class="line"><span style="color:#939AB7">    {</span><span style="color:#939AB7"> "</span><span style="color:#8AADF4">name</span><span style="color:#939AB7">"</span><span style="color:#939AB7">:</span><span style="color:#A6DA95"> "Mushroom"</span><span style="color:#939AB7">,</span><span style="color:#939AB7"> "</span><span style="color:#8AADF4">probability</span><span style="color:#939AB7">"</span><span style="color:#939AB7">:</span><span style="color:#F5A97F"> 1</span><span style="color:#939AB7"> },</span></span>
+<span class="line"><span style="color:#939AB7">    {</span><span style="color:#939AB7"> "</span><span style="color:#8AADF4">name</span><span style="color:#939AB7">"</span><span style="color:#939AB7">:</span><span style="color:#A6DA95"> "Grass"</span><span style="color:#939AB7">,</span><span style="color:#939AB7">    "</span><span style="color:#8AADF4">probability</span><span style="color:#939AB7">"</span><span style="color:#939AB7">:</span><span style="color:#F5A97F"> 20</span><span style="color:#939AB7"> }</span></span>
+<span class="line"><span style="color:#939AB7">  ]</span><span style="color:#939AB7"> }</span></span></code></pre><p>and twelve lines read them:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">auto</span><span style="color:#CAD3F5"> r </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> rng</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">GetRange</span><span style="color:#939AB7">(</span><span style="color:#F5A97F">0</span><span style="color:#939AB7">,</span><span style="color:#939AB7"> (</span><span style="color:#C6A0F6">float</span><span style="color:#939AB7">)</span><span style="color:#CAD3F5">total</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#C6A0F6">auto</span><span style="color:#CAD3F5"> acc </span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F"> 0</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#C6A0F6">for</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">auto</span><span style="color:#CAD3F5"> pairPtr </span><span style="color:#939AB7">:</span><span style="color:#CAD3F5"> pairs</span><span style="color:#939AB7">)</span></span>
+<span class="line"><span style="color:#939AB7">{</span></span>
+<span class="line"><span style="color:#C6A0F6">    if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">r </span><span style="color:#8BD5CA">&#x3C;</span><span style="color:#CAD3F5"> pairPtr</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">probability </span><span style="color:#8BD5CA">+</span><span style="color:#CAD3F5"> acc</span><span style="color:#939AB7">)</span><span style="color:#939AB7"> {</span><span style="color:#C6A0F6"> return</span><span style="color:#CAD3F5"> pairPtr</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">name</span><span style="color:#939AB7">;</span><span style="color:#939AB7"> }</span></span>
+<span class="line"><span style="color:#CAD3F5">    acc </span><span style="color:#8BD5CA">+=</span><span style="color:#CAD3F5"> pairPtr</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">probability</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>Linear weighted selection with no normalization step. Weights are relative integers, so adding an entry doesn&#39;t require rebalancing the others, and that is what makes the table editable by somebody who isn&#39;t counting to a hundred.</p>
+<p>The empty entry at weight 100 is the design. Most grass tiles spawn nothing, roughly one in six gets a decorative tuft, and rocks and trees and mushrooms are rare. Expressing &quot;usually nothing&quot; as a table row rather than as a separate probability check upstream means density and contents are one set of numbers, tuned in one place.</p>
+<p>There&#39;s no cleverness in any of it. Content is a function of a distribution a person authored, which is a legitimate answer that gets skipped past by anyone who wants the generation itself to be interesting.</p>
+<p>The same service picks between texture variants for a tile, so a grass field draws from two or three grass images by weight. Same twelve lines, different table.</p>
+<h2>Rules Demonstrated Instead of Written</h2>
+<p>The tile recipe system is the least conventional part.</p>
+<p>When a tile is placed, its eight neighbors and itself are read as a list of names, joined, and hashed:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#EED49F">std</span><span style="color:#939AB7">::</span><span style="color:#EED49F;font-style:italic">string</span><span style="color:#EED49F"> WorldDataService</span><span style="color:#939AB7">::</span><span style="color:#8AADF4;font-style:italic">MakeTileRecipeId</span><span style="color:#939AB7">(</span><span style="color:#C6A0F6">const</span><span style="color:#EED49F;font-style:italic"> TileList</span><span style="color:#8BD5CA">&#x26;</span><span style="color:#EE99A0;font-style:italic"> list</span><span style="color:#939AB7">)</span></span>
+<span class="line"><span style="color:#939AB7">{</span></span>
+<span class="line"><span style="color:#C6A0F6">    return</span><span style="color:#8AADF4;font-style:italic"> toHex</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">FNV</span><span style="color:#939AB7">::</span><span style="color:#8AADF4;font-style:italic">fnv1a</span><span style="color:#939AB7">(</span><span style="color:#8AADF4;font-style:italic">cmStringImplode</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">list</span><span style="color:#939AB7">,</span><span style="color:#A6DA95"> "|"</span><span style="color:#939AB7">)));</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>The hash is looked up in a table of recipes. A hit replaces the tile with the recipe&#39;s output, and a miss leaves it alone:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">if</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">recipes</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">tryGet</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">recipeId</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> recipe</span><span style="color:#939AB7">))</span><span style="color:#939AB7"> {</span><span style="color:#C6A0F6"> return</span><span style="color:#CAD3F5"> recipe</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">output</span><span style="color:#939AB7">;</span><span style="color:#939AB7"> }</span></span>
+<span class="line"><span style="color:#C6A0F6">return</span><span style="color:#CAD3F5"> input</span><span style="color:#939AB7">[(</span><span style="color:#C6A0F6">int</span><span style="color:#939AB7">)</span><span style="color:#EED49F">Dungeon</span><span style="color:#939AB7">::</span><span style="color:#EED49F">NeighbourDirection</span><span style="color:#939AB7">::</span><span style="color:#CAD3F5">Self</span><span style="color:#939AB7">];</span></span></code></pre><p>This is autotiling, the thing that turns a hand-drawn blob of grass into grass with correct edges and corners where it meets dirt. The usual implementation builds a bitmask of which neighbors match and indexes a 256-entry table, which is compact and works only while a tile has two states against one other material.</p>
+<p>Hashing the names has a cost and a payoff. The cost is a sparse table that has to be populated. The payoff is that a neighborhood can contain any number of distinct tile types, so a rule can say &quot;grass, with dirt to the north and water to the northeast&quot; and produce a corner piece specific to that combination. A bitmask can&#39;t express three materials meeting.</p>
+<p>The miss case is what makes it usable. An unmatched neighborhood returns the tile unchanged rather than erroring or substituting a default, so the table is allowed to be incomplete and the map still renders. Every rule that exists improves the result, and no rule that&#39;s missing breaks it.</p>
+<p>And the rules aren&#39;t written. There&#39;s a <code>TileRecipeEditor</code>, and it ends in one call:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">worldData</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">AddTileRecipe</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">m_inputTiles</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> m_resultTile</span><span style="color:#939AB7">);</span></span></code></pre><p>Somebody arranges nine tiles in a grid, picks the texture that should come out, and the pair is recorded. The rule table is populated by demonstration, which means the person defining the behavior is looking at the thing they&#39;re defining while they define it.</p>
+<p>The result is 305 recipes producing 74 distinct output textures. Nobody enumerated 305 neighborhoods in advance. They accumulated one at a time, each added when somebody noticed a case that looked wrong.</p>
+<p>The application path is equally practical. There&#39;s a whole-map pass, and there&#39;s an incremental one:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">auto</span><span style="color:#CAD3F5"> neighbours </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> GetTileNeighbours</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">plane</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> foundLayerIdx</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> addedTile</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#8AADF4;font-style:italic">ApplyRecipesForTiles</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">plane</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> foundLayerIdx</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> neighbours</span><span style="color:#939AB7">);</span></span></code></pre><p>Placing one tile re-evaluates only the tiles whose neighborhood changed, which is nine of them. The whole-map version exists for loading and for after a new rule lands. Having both is the difference between an editor that updates while a map is being drawn and one that recomputes everything on every click.</p>
+<h2>Sorting Them by What They Depend On</h2>
+<p>Eight approaches, and the useful axis is what the content is a function of, because the properties follow from it.</p>
+<p>A function of <strong>rolled values that are then discarded</strong> gives variety and no reproducibility. That&#39;s the 2004 parabola and the spawn tables, and for both it&#39;s the right trade, because nobody needs the same tuft of grass twice.</p>
+<p>A function of <strong>a stored seed</strong> gives reproducibility at the cost of storage per item. Two integers per particle buys effects that can be tuned with confidence and described in a bug report.</p>
+<p>A function of <strong>a seed and a test</strong> gives constraints that the generator itself can&#39;t guarantee, in exchange for wasted work and a retry limit that has to be chosen. It&#39;s the approach that scales to requirements a designer states in plain language, because a requirement stated in plain language is usually easy to measure and hard to construct.</p>
+<p>A function of <strong>an alphabet with no invalid symbols</strong> gives correctness without any check at all, in exchange for never producing anything the alphabet didn&#39;t anticipate. It&#39;s the right trade whenever validity is easy to guarantee up front and awkward to measure afterward.</p>
+<p>A function of <strong>a coordinate</strong> gives reproducibility at no storage cost, which is what makes an unbounded space possible. It costs the ability for anything to ever change.</p>
+<p>A function of <strong>a continuous signal</strong> gives smoothness and correlation, which is the property noise exists to provide. Sampling it at random positions, as the particle spawn path does, discards the only thing that distinguishes it from a cheaper random number.</p>
+<p>A function of <strong>an authored distribution</strong> gives direction, which every algorithmic approach lacks. It&#39;s the plainest generation in any of these codebases and the only one a designer can steer without understanding it.</p>
+<p>A function of <strong>context, through demonstrated rules</strong> gives coherence between neighboring pieces, which none of the others can produce at all. It&#39;s also the only one where the person authoring the behavior never writes code.</p>
+<p>The instinct when something needs procedural content is to reach for noise, and I&#39;ve watched myself do it at least three times, including once where the file went into the project ahead of anything that needed it. The two systems here that shaped what a player actually experienced are the dungeon generator and the autotiler. Neither of them contains any noise at all.</p>
+
+    </article>
+  </main>
+
+
+  <footer>
+    <span class="note"><span class="blink">&#9679;</span> New site in progress</span>
+    <span class="copy">&copy; 2026 Matt Edmondson</span>
+  </footer>
+
+</body>
+</html>

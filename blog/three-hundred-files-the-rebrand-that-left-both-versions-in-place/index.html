@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Three Hundred Files (Part 5 of 5) | Matt Edmondson</title>
-  <meta name="description" content="3dsmaxforum became digitalartsfront in a full rewrite, and the previous version's files were left in the directory beside the new ones, referenced by nothing. Underneath the rebrand sat a self-serve advertising platform with campaign caps, frequency capping and PayPal billing." />
+  <meta name="description" content="3dsmaxforum became digitalartsfront in a full rewrite, and the previous version's files were left in the directory beside the new ones, referenced by nothing. Underneath the rebrand sat a self-serve advertising platform with campaign caps, frequency capping, and PayPal billing." />
   <link rel="canonical" href="https://matthewedmondson.com/blog/three-hundred-files-the-rebrand-that-left-both-versions-in-place/" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta property="og:type" content="article" />
   <meta property="og:title" content="Three Hundred Files (Part 5 of 5) | Matt Edmondson" />
-  <meta property="og:description" content="3dsmaxforum became digitalartsfront in a full rewrite, and the previous version's files were left in the directory beside the new ones, referenced by nothing. Underneath the rebrand sat a self-serve advertising platform with campaign caps, frequency capping and PayPal billing." />
+  <meta property="og:description" content="3dsmaxforum became digitalartsfront in a full rewrite, and the previous version's files were left in the directory beside the new ones, referenced by nothing. Underneath the rebrand sat a self-serve advertising platform with campaign caps, frequency capping, and PayPal billing." />
   <meta property="og:url" content="https://matthewedmondson.com/blog/three-hundred-files-the-rebrand-that-left-both-versions-in-place/" />
   <meta name="twitter:card" content="summary" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -577,7 +577,7 @@
 <p>The rename came with a rewrite, and the rewrite is visible in the file listing.</p>
 <h2>Thirteen Files With a Version in the Name</h2>
 <p>Sitting in the web root next to <code>index.php</code> is <code>index.v3.php</code>. Next to <code>portfolio.php</code> is <code>portfolio.v3.php</code>. There are thirteen of these pairs, covering the home page, browsing, portfolios, images, challenges, chat, news, registration, profile editing, referrals, and the FAQ.</p>
-<p>Nothing references them. Searching the entire codebase for a link, an include or a redirect to any <code>.v3.php</code> file returns nothing at all.</p>
+<p>Nothing references them. Searching the entire codebase for a link, an include, or a redirect to any <code>.v3.php</code> file returns nothing at all.</p>
 <p>Diffing a pair says which way round they go. <code>index.php</code> carries a feature <code>index.v3.php</code> does not, restoring a member&#39;s saved tabs on the home page, and it has a different tagline. So <code>.php</code> is the newer file and <code>.v3.php</code> is the previous generation, kept beside it rather than deleted.</p>
 <p>This is the same instinct as leaving a superseded implementation in a source file below the one that replaced it, which shows up repeatedly in my older code. The mechanism here is different and the consequence is worse. Two implementations in one function are at least both compiled, so a change to a shared type breaks both and the stale one gets noticed. Two implementations in two files, where nothing links to the second, are invisible. The old file cannot break, so nothing reports that it has rotted, and it sits in the deployed web root, reachable to anyone who types its name.</p>
 <p>That last part is the real cost. <code>registration.v3.php</code> was a live URL for years. It ran the previous version&#39;s registration flow, against the current database, with none of the current version&#39;s changes to it.</p>
@@ -611,7 +611,7 @@ if(count($results) &gt; 1){
 <pre><code class="language-php">$sql = &quot;UPDATE ads SET adClicks = adClicks + 1 WHERE adId = '$adId'&quot;;</code></pre>
 <p>and then, in the same request, a row:</p>
 <pre><code class="language-php">$sql = &quot;INSERT INTO adClicks SET $httpData timestamp = NOW(), userId = '$userId', adId = '$adId'&quot;;</code></pre>
-<p>where <code>$httpData</code> carries the remote address, the user agent and the referrer, and <code>$userId</code> is the member if one is signed in and zero otherwise.</p>
+<p>where <code>$httpData</code> carries the remote address, the user agent, and the referrer, and <code>$userId</code> is the member if one is signed in and zero otherwise.</p>
 <p>The counter on the campaign is what the selection query reads on every page load, so it has to be one indexed integer. The detail row is what the reporting reads, and reporting can afford to aggregate. Denormalizing the hot path and keeping the detail beside it is the right shape, and the pair of writes is not redundancy, it is two different questions being answered at two different rates.</p>
 <p>There is no reconciliation between them anywhere, which is where this design usually goes wrong. Any request that fails between the update and the insert leaves the counter ahead of the rows, and nothing ever notices. A nightly job comparing <code>SELECT COUNT(*)</code> against the counter is cheap and would have made the drift visible.</p>
 <h2>What Transfers</h2>
@@ -619,7 +619,7 @@ if(count($results) &gt; 1){
 <p><strong>A rename is two jobs, and only one of them is easy.</strong> Labels change for free. Identifiers, and anything a third party holds a copy of, do not. Expect to run both names for a long time and decide up front which one the code is allowed to know about.</p>
 <p><strong><code>ORDER BY RAND()</code> is a landmine on a hot path.</strong> It is the shortest way to express the intent and it scans the table. Every alternative is slightly more code and uses an index.</p>
 <p><strong>When the same event is written twice, add the check that compares them.</strong> A counter for the hot path and rows for the detail is a good design. Without a job that reconciles the two, it silently becomes two different answers, and the one used for billing is the one nobody can audit.</p>
-<p>The site was disabled on the eighteenth of July, 2016. What is left is 307 files, 62 tables and 2.3 GB of other people&#39;s conversations, which is a great deal more than most side projects leave behind.</p>
+<p>The site was disabled on the eighteenth of July, 2016. What is left is 307 files, 62 tables, and 2.3 GB of other people&#39;s conversations, which is a great deal more than most side projects leave behind.</p>
 
     </article>
   </main>

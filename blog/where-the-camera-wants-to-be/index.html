@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Where the Camera Wants to Be | Matt Edmondson</title>
+  <meta name="description" content="Three chase cameras written across thirteen years. The first computes a smooth chase and then overwrites it with a rigid one. The second corrects three basis vectors independently and cannot stay orthonormal. The third separates where the camera should be from how it gets there, and interpolates between two authored presets." />
+  <link rel="canonical" href="https://matthewedmondson.com/blog/where-the-camera-wants-to-be/" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Where the Camera Wants to Be | Matt Edmondson" />
+  <meta property="og:description" content="Three chase cameras written across thirteen years. The first computes a smooth chase and then overwrites it with a rigid one. The second corrects three basis vectors independently and cannot stay orthonormal. The third separates where the camera should be from how it gets there, and interpolates between two authored presets." />
+  <meta property="og:url" content="https://matthewedmondson.com/blog/where-the-camera-wants-to-be/" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Catppuccin Macchiato */
+      --ctp-mauve: #c6a0f6;
+      --ctp-blue: #8aadf4;
+      --ctp-sapphire: #7dc4e4;
+      --ctp-sky: #91d7e3;
+      --ctp-green: #a6da95;
+      --ctp-peach: #f5a97f;
+      --ctp-red: #ed8796;
+      --ctp-yellow: #eed49f;
+      --ctp-lavender: #b7bdf8;
+      --ctp-text: #cad3f5;
+      --ctp-subtext1: #b8c0e0;
+      --ctp-subtext0: #a5adcb;
+      --ctp-overlay1: #8087a2;
+      --ctp-overlay0: #6e738d;
+      --ctp-surface1: #494d64;
+      --ctp-surface0: #363a4f;
+      --ctp-base: #24273a;
+      --ctp-mantle: #1e2030;
+      --ctp-crust: #181926;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--ctp-base);
+      color: var(--ctp-text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(60rem 40rem at 80% -10%, rgba(198, 160, 246, 0.10), transparent 60%),
+        radial-gradient(50rem 40rem at -10% 10%, rgba(138, 173, 244, 0.10), transparent 55%);
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: clamp(3rem, 8vw, 6rem) 1.5rem 2rem;
+    }
+
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin-bottom: 0.9rem;
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 7vw, 3.4rem);
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ctp-lavender);
+      margin-bottom: 0.6rem;
+    }
+
+    .tagline {
+      font-size: 1.15rem;
+      color: var(--ctp-subtext1);
+      margin-bottom: 1.5rem;
+    }
+
+    .tagline .dot { color: var(--ctp-overlay0); padding: 0 0.4rem; }
+
+    section { margin-bottom: 2rem; }
+
+    h2 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--ctp-sapphire);
+      margin-bottom: 0.5rem;
+    }
+
+    p { color: var(--ctp-subtext1); margin-bottom: 1rem; }
+    p:last-child { margin-bottom: 0; }
+
+    a { color: var(--ctp-sapphire); text-decoration: none; transition: color 0.2s; }
+    a:hover { color: var(--ctp-sky); }
+
+    .intro p { color: var(--ctp-text); }
+
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .links a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.55rem 1.1rem;
+      border: 1px solid var(--ctp-surface1);
+      border-radius: 8px;
+      color: var(--ctp-text);
+      font-size: 0.92rem;
+      font-weight: 500;
+      background-color: var(--ctp-surface0);
+      transition: border-color 0.2s, transform 0.2s, color 0.2s;
+    }
+
+    .links a:hover {
+      border-color: var(--ctp-lavender);
+      color: var(--ctp-text);
+      transform: translateY(-2px);
+    }
+
+    .links a.primary {
+      background-color: var(--ctp-lavender);
+      border-color: var(--ctp-lavender);
+      color: var(--ctp-crust);
+      font-weight: 600;
+    }
+
+    .links a.primary:hover { background-color: var(--ctp-blue); border-color: var(--ctp-blue); }
+
+    footer {
+      max-width: 720px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 2rem 1.5rem 3rem;
+      border-top: 1px solid var(--ctp-surface0);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .note {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--ctp-overlay0);
+    }
+
+    .note .blink { color: var(--ctp-green); }
+
+    .copy { font-size: 0.8rem; color: var(--ctp-overlay0); }
+  
+    .breadcrumb { margin-bottom: 2rem; font-size: 0.9rem; }
+    .breadcrumb a { color: var(--ctp-overlay1); }
+    .breadcrumb a:hover { color: var(--ctp-sapphire); }
+
+    article h1 { margin-bottom: 0.3em; }
+    article h2 {
+      font-size: 1.5rem;
+      color: var(--ctp-sapphire);
+      margin: 2.5rem 0 0.75rem;
+    }
+    article h3 {
+      font-size: 1.15rem;
+      color: var(--ctp-sky);
+      margin: 2rem 0 0.6rem;
+    }
+
+    /* Series posts share one title, so the part number leads and the subtitle
+       carries what this instalment is actually about. */
+    .series-part {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.5rem;
+    }
+    .post-subtitle {
+      font-size: 1.15rem;
+      line-height: 1.4;
+      color: var(--ctp-subtext0);
+      margin: -0.2rem 0 1.4rem;
+    }
+    .card-subtitle {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      color: var(--ctp-overlay1);
+      margin: 0;
+    }
+
+    .post-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+      margin-bottom: 2.5rem;
+    }
+    .post-meta time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--ctp-overlay1);
+    }
+    .category-tag {
+      font-size: 0.75rem;
+      color: var(--ctp-peach);
+      background-color: var(--ctp-surface0);
+      padding: 0.15rem 0.6rem;
+      border-radius: 4px;
+    }
+    /* Tags sit beside the categories but read quieter, because a post has one or
+       two categories and can have six tags. */
+    .post-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--ctp-subtext0);
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+    }
+
+    /* Index filters. A wrapping bar of pills was unreadable at 14 categories and
+       200 tags, so the controls live in a sidebar where each option gets its own
+       line and its count sits in a column. Below 900px the sidebar slides in. */
+    .writing-layout {
+      display: grid;
+      grid-template-columns: 13.5rem minmax(0, 1fr);
+      gap: 2.2rem;
+      align-items: start;
+    }
+    /* The sidebar sticks and scrolls as one column. Scrolling a single list
+       inside it put a native scrollbar in the middle of the tag section, which
+       cut the list off mid-word and looked like a rendering fault. */
+    .filter-drawer {
+      position: sticky;
+      top: 1.5rem;
+      max-height: calc(100vh - 3rem);
+      overflow-y: auto;
+      padding-right: 0.35rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--ctp-surface1) transparent;
+    }
+    .filter-drawer::-webkit-scrollbar { width: 7px; }
+    .filter-drawer::-webkit-scrollbar-track { background: transparent; }
+    .filter-drawer::-webkit-scrollbar-thumb {
+      background-color: var(--ctp-surface1);
+      border-radius: 4px;
+    }
+    .filter-drawer:hover::-webkit-scrollbar-thumb { background-color: var(--ctp-surface2); }
+    .drawer-head { display: none; }
+    .filter-group { margin-bottom: 1.15rem; }
+    .filter-group h4 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.35rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--ctp-surface0);
+    }
+    .filter-list { display: flex; flex-direction: column; gap: 1px; }
+    /* No inner scroll: the sidebar as a whole is the scroll container. */
+    .filter-opt {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      width: 100%;
+      text-align: left;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.82rem;
+      line-height: 1.25;
+      padding: 0.22rem 0.5rem;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--ctp-subtext0);
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .filter-opt > span:first-child { overflow-wrap: anywhere; }
+    .filter-opt:hover { background-color: var(--ctp-surface0); color: var(--ctp-text); }
+    .filter-opt[aria-pressed="true"] {
+      background-color: var(--ctp-surface0);
+      color: var(--ctp-sapphire);
+      font-weight: 600;
+    }
+    .filter-opt .n {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--ctp-overlay0);
+      flex-shrink: 0;
+    }
+    .filter-opt[aria-pressed="true"] .n { color: var(--ctp-sapphire); }
+    .filter-opt.extra { display: none; }
+    .filter-drawer.expanded .filter-opt.extra { display: flex; }
+    .filter-more {
+      align-self: flex-start;
+      margin-top: 0.35rem;
+      padding: 0.25rem 0.5rem;
+      border: 0;
+      background: transparent;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--ctp-sapphire);
+      cursor: pointer;
+    }
+    .filter-more:hover { text-decoration: underline; }
+    .filter-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--ctp-overlay0);
+      margin: 0;
+      padding-top: 0.7rem;
+      border-top: 1px solid var(--ctp-surface0);
+    }
+    .drawer-toggle { display: none; }
+    .drawer-scrim { display: none; }
+    /* .post-card sets display:flex, which would win over the hidden attribute. */
+    .post-card[hidden] { display: none; }
+    .filter-empty { color: var(--ctp-subtext0); margin: 1rem 0 0; }
+
+    @media (max-width: 900px) {
+      .writing-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      .drawer-toggle {
+        display: inline-block;
+        margin: 0 0 1.2rem;
+        padding: 0.4rem 0.9rem;
+        border-radius: 999px;
+        border: 1px solid var(--ctp-surface1);
+        background-color: var(--ctp-surface0);
+        color: var(--ctp-subtext1);
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.78rem;
+        cursor: pointer;
+      }
+      .drawer-scrim {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        background: rgba(24, 25, 38, 0.7);
+      }
+      .drawer-scrim[hidden] { display: none; }
+      .filter-drawer {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: 16.5rem;
+        z-index: 45;
+        overflow-y: auto;
+        padding: 1.1rem 1.2rem 2rem;
+        background-color: var(--ctp-mantle);
+        border-right: 1px solid var(--ctp-surface0);
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+      .filter-drawer.open { transform: none; }
+      .drawer-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.2rem;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.8rem;
+        color: var(--ctp-text);
+      }
+      .filter-drawer { max-height: none; }
+    }
+
+    article ul, article ol { margin: 0 0 1rem 1.4rem; color: var(--ctp-subtext1); }
+    article li { margin-bottom: 0.4rem; }
+    article strong { color: var(--ctp-text); }
+    article hr { border: 0; border-top: 1px solid var(--ctp-surface0); margin: 2.5rem 0; }
+
+    article blockquote {
+      border-left: 3px solid var(--ctp-surface1);
+      padding: 0.2rem 0 0.2rem 1rem;
+      margin: 1.5rem 0;
+      color: var(--ctp-subtext0);
+    }
+    article blockquote p:last-child { margin-bottom: 0; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.88em;
+      background-color: var(--ctp-surface0);
+      padding: 0.12em 0.35em;
+      border-radius: 4px;
+      color: var(--ctp-peach);
+    }
+    pre {
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 1.5rem 0;
+    }
+    pre code {
+      background: none;
+      padding: 0;
+      color: var(--ctp-text);
+      font-size: 0.85rem;
+      line-height: 1.6;
+    }
+
+    .table-wrap { overflow-x: auto; margin: 1.5rem 0; }
+    table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+    th, td {
+      border: 1px solid var(--ctp-surface0);
+      padding: 0.5rem 0.75rem;
+      text-align: left;
+    }
+    th { background-color: var(--ctp-surface0); color: var(--ctp-text); }
+    td { color: var(--ctp-subtext1); }
+
+    /* Index cards. The whole card is clickable through a stretched title link,
+       so the thumbnail needs no anchor of its own. */
+    /* The index is a gallery, so it gets more room than an article measure. */
+    main.wide { max-width: 1320px; }
+
+    .post-grid {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+      gap: 1.4rem;
+    }
+    .post-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--ctp-mantle);
+      border: 1px solid var(--ctp-surface0);
+      border-radius: 10px;
+      overflow: hidden;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .post-card:hover,
+    .post-card:focus-within {
+      border-color: var(--ctp-surface1);
+      transform: translateY(-2px);
+    }
+    .post-thumb {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background-color: var(--ctp-crust);
+      border-bottom: 1px solid var(--ctp-surface0);
+    }
+    .post-card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      flex: 1;
+      padding: 0.95rem 1.05rem 1.15rem;
+    }
+    .post-card time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: var(--ctp-overlay0);
+    }
+    .post-card h3 { font-size: 1rem; line-height: 1.35; margin: 0; }
+    .post-card h3 a { color: var(--ctp-text); }
+    .post-card:hover h3 a,
+    .post-card h3 a:focus-visible { color: var(--ctp-sapphire); }
+    /* Stretch the title link over the card without nesting interactive elements. */
+    .post-card h3 a::after { content: ""; position: absolute; inset: 0; }
+    .post-card p {
+      font-size: 0.86rem;
+      line-height: 1.5;
+      color: var(--ctp-subtext0);
+      margin: 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .post-hero {
+      display: block;
+      margin-top: 0.4rem;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--ctp-surface0);
+      background-color: var(--ctp-mantle);
+      margin-bottom: 1.8rem;
+    }
+
+    .all-posts { margin-top: 1.5rem; font-size: 0.92rem; }
+
+    .lede {
+      color: var(--ctp-subtext0);
+      margin: 0 0 2.6rem;
+    }
+    .lede a { color: var(--ctp-sapphire); white-space: nowrap; }
+    .writing-heading {
+      font-size: 0.78rem;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ctp-overlay1);
+      margin: 0 0 0.9rem;
+    }
+
+    .draft-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      color: var(--ctp-crust);
+      background-color: var(--ctp-peach);
+      padding: 0.1rem 0.45rem;
+      border-radius: 4px;
+      vertical-align: middle;
+      margin-right: 0.5rem;
+    }
+    .draft-banner {
+      border: 1px solid var(--ctp-peach);
+      background-color: var(--ctp-surface0);
+      border-radius: 8px;
+      padding: 0.7rem 1rem;
+      margin-bottom: 2rem;
+      font-size: 0.88rem;
+      color: var(--ctp-peach);
+    }
+</style>
+  <script defer src="https://insights.ktsu.dev/script.js" data-website-id="d18c9679-2389-4bed-9b70-ebc1cf2bd313" data-domains="matthewedmondson.com" data-exclude-search="true"></script>
+</head>
+<body>
+  <main>
+    <nav class="breadcrumb"><a href="/">&larr; Writing</a></nav>
+    <article>
+      <h1>Where the Camera Wants to Be</h1>
+      <div class="post-meta">
+        <time datetime="2025-12-27">December 27, 2025</time>
+        <span class="category-tag">Software Engineering</span>
+        <span class="category-tag">Game Development</span>
+        <span class="category-tag">C++</span>
+        <a class="post-tag" href="/#tag=cpp">cpp</a>
+        <a class="post-tag" href="/#tag=csharp">csharp</a>
+        <a class="post-tag" href="/#tag=godot">godot</a>
+        <a class="post-tag" href="/#tag=game-engine">game-engine</a>
+        <a class="post-tag" href="/#tag=cameras">cameras</a>
+        <a class="post-tag" href="/#tag=game-development">game-development</a>
+      </div>
+      <img class="post-hero" src="/assets-blog/where-the-camera-wants-to-be.jpg" alt="" width="1200" height="675" />
+
+<p>A chase camera is one of the first things any 3D game needs and one of the last things anybody gets right. I have three of them, written thirteen years apart, and read together they arrive at a single idea by a route that includes going backwards.</p>
+<p>The idea is that a chase camera is two separate things: where the camera should be right now, and how it declines to be there immediately. Keeping those apart is most of the work.</p>
+<h2>The First One Keeps Both Answers</h2>
+<p>The oldest is twenty six lines from the 2011 racing prototype. It starts well:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">Vector3 closeVector </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> Vector3</span><span style="color:#939AB7">(</span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5">targetPos </span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5"> pos</span><span style="color:#939AB7">).</span><span style="color:#8AADF4;font-style:italic">normalize</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">//cover quarter the distance</span></span>
+<span class="line"><span style="color:#C6A0F6">float</span><span style="color:#CAD3F5"> close </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> Vector3</span><span style="color:#939AB7">(</span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5">targetPos </span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5"> pos</span><span style="color:#939AB7">).</span><span style="color:#8AADF4;font-style:italic">magnitude</span><span style="color:#939AB7">()</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">100.0f</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">pos </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> pos </span><span style="color:#8BD5CA">+</span><span style="color:#CAD3F5"> closeVector </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> close </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> timer</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">getDeltaTime</span><span style="color:#939AB7">();</span></span></code></pre><p>Move toward the target at a rate proportional to how far away it is. That&#39;s exponential smoothing, and it&#39;s the correct default for a follow camera: fast when a long way behind, gentle on arrival, never overshooting. Writing it from the description of the behavior, rather than from a formula, is a good sign.</p>
+<p>Then, twelve lines later, in the same function:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">tmpPos </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> tmpPos </span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5"> rangeVector </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> range</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">tmpPos</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">z </span><span style="color:#8BD5CA">=</span><span style="color:#939AB7"> (</span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5">targetPos</span><span style="color:#939AB7">).</span><span style="color:#CAD3F5">z </span><span style="color:#8BD5CA">+</span><span style="color:#CAD3F5"> elevation</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">pos </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> tmpPos</span><span style="color:#939AB7">;</span></span></code></pre><p><code>pos</code> is assigned outright. Everything above it is overwritten before it&#39;s used.</p>
+<p>The camera is rigidly attached at a fixed range and elevation, which is a perfectly reasonable camera and is not the one the top of the function describes. Both are implemented, one under the other, and the rigid version is winning because it writes last. The comment says &quot;cover quarter the distance&quot; while the divisor is 100, which is its own small record of a number being tuned after the comment was written.</p>
+<p>Read as a switch rather than as a mistake, this is a quick way to work. Deleting the last three lines gives the smoothed chase, restoring them gives the rigid one, and nothing else has to change.</p>
+<p>Keeping both is not a convenience. How a vehicle feels to drive is produced in two independent places, the dynamics of the vehicle itself and the behavior of the camera watching it, and they reach the player as one sensation. A car that understeers and a camera that lags arrive as the same complaint, that the car is slow to respond. Tuning the two at once is close to impossible, because every change to one moves the target for the other.</p>
+<p>A rigid camera is the instrument that separates them. Bolted to the car at a fixed range and elevation, the camera contributes nothing of its own, so everything left in the feel belongs to the vehicle. Switch the smoothing back on and the difference is the camera. Without a camera that can be taken out of the picture, tuning a vehicle means judging two coupled systems through a single sense, and it does not converge.</p>
+<p>So the last three lines are the debug mode, and the file was last used with it on. The cost lands on the reader rather than the author: anyone opening the file to find out why the camera feels stiff meets the smoothing first, and has to reach the bottom before knowing it isn&#39;t the one in play.</p>
+<p>The targets are raw pointers into the car:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">Vector3 </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> targetPos</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">Vector3 </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> targetView</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#C6A0F6">void</span><span style="color:#8AADF4;font-style:italic"> lockTarget</span><span style="color:#939AB7">(</span><span style="color:#EED49F;font-style:italic">Vector3</span><span style="color:#C6A0F6"> *</span><span style="color:#EE99A0;font-style:italic"> _targetPos</span><span style="color:#939AB7">,</span><span style="color:#EED49F;font-style:italic"> Vector3</span><span style="color:#C6A0F6"> *</span><span style="color:#EE99A0;font-style:italic"> _targetView</span><span style="color:#939AB7">){</span><span style="color:#CAD3F5"> ... </span><span style="color:#939AB7">}</span></span></code></pre><p>paired with accessors on the car that hand out addresses of its own members:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#EED49F;font-style:italic">Vector3</span><span style="color:#C6A0F6"> *</span><span style="color:#8AADF4;font-style:italic"> getCamViewLock</span><span style="color:#939AB7">(){</span><span style="color:#C6A0F6"> return</span><span style="color:#8BD5CA"> &#x26;</span><span style="color:#CAD3F5">camPos</span><span style="color:#939AB7">;</span><span style="color:#939AB7"> };</span></span>
+<span class="line"><span style="color:#EED49F;font-style:italic">Vector3</span><span style="color:#C6A0F6"> *</span><span style="color:#8AADF4;font-style:italic"> getCamPosLock</span><span style="color:#939AB7">(){</span><span style="color:#C6A0F6"> return</span><span style="color:#8BD5CA"> &#x26;</span><span style="color:#CAD3F5">backPos</span><span style="color:#939AB7">;</span><span style="color:#939AB7"> };</span></span></code></pre><p>The camera reads the car&#39;s internals directly and stays current with no update call and no coupling in the other direction. It&#39;s efficient and it means the car can never move those members, change their types, or be stored by value in a container that reallocates.</p>
+<h2>The Second One Goes Backwards</h2>
+<p>The replacement in the same engine chases orientation as well as position, and does it one axis at a time:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">if</span><span style="color:#939AB7">(</span><span style="color:#8AADF4;font-style:italic">AngleBetweenVectors</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5">target</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">up</span><span style="color:#939AB7">)){</span></span>
+<span class="line"><span style="color:#EED49F;font-style:italic">    Vector3</span><span style="color:#CAD3F5"> d </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> Vector3</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up</span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5">target</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">up</span><span style="color:#939AB7">).</span><span style="color:#8AADF4;font-style:italic">normalize</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#CAD3F5">    transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> Vector3</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up </span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5"> d </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> timer</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">getDeltaTime</span><span style="color:#939AB7">()</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">1000</span><span style="color:#939AB7">).</span><span style="color:#8AADF4;font-style:italic">normalize</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>then the same block again for <code>forward</code>, then again for <code>right</code>.</p>
+<p>Three independent corrections, each normalizing its own vector. Nothing keeps the three perpendicular to each other, so the basis drifts out of orthogonality as they converge at different rates, and the resulting transform shears. An orientation has three degrees of freedom and this treats it as nine.</p>
+<p>The correct approach interpolates the rotation as a unit, which is what spherical interpolation on a quaternion does, or in the vector formulation, correcting forward and up and then deriving right from their cross product so it&#39;s perpendicular by construction. The second of those is a two line change to this code and needs nothing the engine didn&#39;t already have, which matters because this engine has no quaternion type and no slerp anywhere in it.</p>
+<p>The condition does nothing. <code>AngleBetweenVectors</code> returns a float, and using it as a boolean means &quot;if the angle is not exactly zero&quot;, which is true for essentially every floating point value that isn&#39;t a bit-identical match. There&#39;s no tolerance and no early out, so the branch is always taken and the guard does nothing except suggest that it does.</p>
+<p>The position chase also regressed:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">Vector3 m </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> Vector3</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">position </span><span style="color:#8BD5CA">-</span><span style="color:#939AB7"> (</span><span style="color:#CAD3F5">target</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">position</span><span style="color:#8BD5CA">+</span><span style="color:#CAD3F5">target</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">back</span><span style="color:#8BD5CA">*</span><span style="color:#F5A97F">32</span><span style="color:#8BD5CA">*</span><span style="color:#F5A97F">3</span><span style="color:#939AB7">)).</span><span style="color:#8AADF4;font-style:italic">normalize</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">position </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">position </span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5"> m</span><span style="color:#8BD5CA">*</span><span style="color:#F5A97F">50</span><span style="color:#8BD5CA"> *</span><span style="color:#CAD3F5"> timer</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">getDeltaTime</span><span style="color:#939AB7">()</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">1000</span><span style="color:#939AB7">;</span></span></code></pre><p>Fifty units per second toward the target regardless of distance. Constant rate instead of proportional, so the camera closes the last centimeter as fast as the first hundred meters and jitters around the target instead of settling. The version this replaced had the proportional form and threw it away, and this one doesn&#39;t have it at all.</p>
+<p>The transform is also resolved twice, once through the engine&#39;s own <code>lookAt</code>, aimed down the camera&#39;s own forward, and again through <code>gluLookAt</code>, aimed at the target&#39;s position. The two do not agree on where the camera is looking.</p>
+<h2>The Extraction Is What Broke It</h2>
+<p>There&#39;s a fourth copy of this camera, and it explains the regression. The spaceship in the same engine has the identical orientation chase written inline in its update, and it isn&#39;t the same:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">Vector3 d </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> Vector3</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">camera</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up</span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up</span><span style="color:#939AB7">).</span><span style="color:#8AADF4;font-style:italic">normalize</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#C6A0F6">float</span><span style="color:#CAD3F5"> m </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> Vector3</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">camera</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up</span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up</span><span style="color:#939AB7">).</span><span style="color:#8AADF4;font-style:italic">magnitude</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#CAD3F5">camera</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> Vector3</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">camera</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up </span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5"> d </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> m</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">2</span><span style="color:#8BD5CA"> *</span><span style="color:#CAD3F5"> cameraTrackSpeed </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> timer</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">getDeltaTime</span><span style="color:#939AB7">()</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">1000</span><span style="color:#939AB7">).</span><span style="color:#8AADF4;font-style:italic">normalize</span><span style="color:#939AB7">();</span></span></code></pre><p>There&#39;s a magnitude, so the correction is proportional to how far out of alignment the camera is. There&#39;s a <code>cameraTrackSpeed</code>, so the rate is tunable. The position chase beside it has the same shape, with its own <code>cameraMoveSpeed</code>.</p>
+<p>The extracted, reusable <code>ManicCameraChase</code> class is that code with both terms deleted:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#CAD3F5">Vector3 d </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> Vector3</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up</span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5">target</span><span style="color:#939AB7">-></span><span style="color:#CAD3F5">up</span><span style="color:#939AB7">).</span><span style="color:#8AADF4;font-style:italic">normalize</span><span style="color:#939AB7">();</span></span>
+<span class="line"><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up </span><span style="color:#8BD5CA">=</span><span style="color:#8AADF4;font-style:italic"> Vector3</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">transform</span><span style="color:#939AB7">.</span><span style="color:#CAD3F5">up </span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5"> d </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> timer</span><span style="color:#939AB7">.</span><span style="color:#8AADF4;font-style:italic">getDeltaTime</span><span style="color:#939AB7">()</span><span style="color:#8BD5CA">/</span><span style="color:#F5A97F">1000</span><span style="color:#939AB7">).</span><span style="color:#8AADF4;font-style:italic">normalize</span><span style="color:#939AB7">();</span></span></code></pre><p>No magnitude, no speed, no members to hold either. Pulling the camera out of the spaceship into a class that anything could use dropped the two things that made it behave, and the class kept only the direction.</p>
+<p>That&#39;s the failure mode of extracting a system by copying its shape rather than its behavior. The version living inside the ship had been tuned against a thing that moved, and the parameters that tuning produced looked like incidental arithmetic when read out of context. The general version is shorter, more reusable, and worse, and nothing about it looks wrong.</p>
+<h2>The Third One Separates the Two Questions</h2>
+<p>The 2024 racing project answers both questions apart from each other. Where the camera should be is a pure function:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">private</span><span style="color:#C6A0F6"> static</span><span style="color:#EED49F;font-style:italic"> Vector3</span><span style="color:#8AADF4;font-style:italic"> CalculateRestPosition</span><span style="color:#939AB7">(</span><span style="color:#EED49F;font-style:italic">ChaseCameraProperties</span><span style="color:#CAD3F5"> cameraProperties</span><span style="color:#939AB7">,</span><span style="color:#EED49F;font-style:italic"> Transform3D</span><span style="color:#CAD3F5"> subjectTransform</span><span style="color:#939AB7">)</span></span>
+<span class="line"><span style="color:#939AB7">{</span></span>
+<span class="line"><span style="color:#C6A0F6">    var</span><span style="color:#CAD3F5"> offsetXZ </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> subjectBasis</span><span style="color:#8BD5CA">.</span><span style="color:#CAD3F5">Z </span><span style="color:#8BD5CA">*</span><span style="color:#8BD5CA"> -</span><span style="color:#CAD3F5">cameraProperties</span><span style="color:#8BD5CA">.</span><span style="color:#CAD3F5">Distance</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#C6A0F6">    var</span><span style="color:#CAD3F5"> offset </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> offsetXZ</span><span style="color:#8BD5CA">.</span><span style="color:#8AADF4;font-style:italic">Rotated</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">subjectBasis</span><span style="color:#8BD5CA">.</span><span style="color:#CAD3F5">X</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> Mathf</span><span style="color:#8BD5CA">.</span><span style="color:#8AADF4;font-style:italic">DegToRad</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">cameraProperties</span><span style="color:#8BD5CA">.</span><span style="color:#CAD3F5">Angle</span><span style="color:#939AB7">));</span></span>
+<span class="line"><span style="color:#C6A0F6">    return</span><span style="color:#CAD3F5"> subjectPosition </span><span style="color:#8BD5CA">+</span><span style="color:#CAD3F5"> offset</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#939AB7">}</span></span></code></pre><p>No state, no time, no smoothing. Given a car and a set of properties, this is the ideal camera position, and it can be called from anywhere without consequence.</p>
+<p>The parameterization changed too. The 2011 camera had <code>range</code> and <code>elevation</code> as independent numbers, so raising the camera moved it further from the car and changed the framing. Here it&#39;s a distance and an angle, and the offset is produced by rotating a straight-back vector around the car&#39;s own right axis. Raising the camera swings it up an arc at constant distance, which is what somebody adjusting it actually wants, and it rolls with the car for free because the rotation is around the car&#39;s axis rather than the world&#39;s.</p>
+<p>How the camera gets there is the only stateful part, and it&#39;s a spring:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#939AB7;font-style:italic">// Spring damper equation</span></span>
+<span class="line"><span style="color:#939AB7;font-style:italic">// F = kx + cv</span></span>
+<span class="line"><span style="color:#C6A0F6">var</span><span style="color:#CAD3F5"> force </span><span style="color:#8BD5CA">=</span><span style="color:#939AB7"> ((</span><span style="color:#CAD3F5">restPosition </span><span style="color:#8BD5CA">-</span><span style="color:#CAD3F5"> springPosition</span><span style="color:#939AB7">)</span><span style="color:#8BD5CA"> *</span><span style="color:#CAD3F5"> SpringForce</span><span style="color:#939AB7">)</span><span style="color:#8BD5CA"> -</span><span style="color:#939AB7"> (</span><span style="color:#CAD3F5">springVelocity </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> DampingForce</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#CAD3F5">springVelocity </span><span style="color:#8BD5CA">+=</span><span style="color:#CAD3F5"> force </span><span style="color:#8BD5CA">*</span><span style="color:#939AB7"> (</span><span style="color:#C6A0F6">float</span><span style="color:#939AB7">)</span><span style="color:#CAD3F5">delta</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#CAD3F5">springPosition </span><span style="color:#8BD5CA">+=</span><span style="color:#CAD3F5"> springVelocity </span><span style="color:#8BD5CA">*</span><span style="color:#939AB7"> (</span><span style="color:#C6A0F6">float</span><span style="color:#939AB7">)</span><span style="color:#CAD3F5">delta</span><span style="color:#939AB7">;</span></span></code></pre><p>A spring rather than exponential smoothing, which is a real choice with a cost. Smoothing can&#39;t overshoot. A spring can, and an underdamped one will swing past the car on a hard stop. That&#39;s usually wanted in a racing game, because a camera that surges forward under braking sells deceleration in a way a camera that merely catches up does not.</p>
+<p>The camera also looks at a point ahead of the car rather than at the car:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#C6A0F6">return</span><span style="color:#CAD3F5"> subjectPosition </span><span style="color:#8BD5CA">+</span><span style="color:#939AB7"> (</span><span style="color:#CAD3F5">subjectBasis</span><span style="color:#8BD5CA">.</span><span style="color:#CAD3F5">Z </span><span style="color:#8BD5CA">*</span><span style="color:#CAD3F5"> cameraProperties</span><span style="color:#8BD5CA">.</span><span style="color:#CAD3F5">LookAhead</span><span style="color:#939AB7">);</span></span></code></pre><p>Aiming at the car centers it and puts the road at the edge of the screen. Aiming ahead of it pushes the car down the frame and fills the view with where it&#39;s going, which is the difference between watching a car and driving one.</p>
+<h2>The Feel Is Two Presets</h2>
+<p>The part I&#39;d take to any project is that camera properties are a resource with an interpolate method:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#939AB7">[</span><span style="color:#EED49F;font-style:italic">Export</span><span style="color:#939AB7">]</span><span style="color:#C6A0F6"> public</span><span style="color:#C6A0F6"> float</span><span style="color:#CAD3F5"> Distance </span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F"> 10.0f</span><span style="color:#939AB7">;</span><span style="color:#939AB7;font-style:italic">  // meters</span></span>
+<span class="line"><span style="color:#939AB7">[</span><span style="color:#EED49F;font-style:italic">Export</span><span style="color:#939AB7">]</span><span style="color:#C6A0F6"> public</span><span style="color:#C6A0F6"> float</span><span style="color:#CAD3F5"> Angle </span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F"> 20.0f</span><span style="color:#939AB7">;</span><span style="color:#939AB7;font-style:italic">     // Degrees</span></span>
+<span class="line"><span style="color:#939AB7">[</span><span style="color:#EED49F;font-style:italic">Export</span><span style="color:#939AB7">]</span><span style="color:#C6A0F6"> public</span><span style="color:#C6A0F6"> float</span><span style="color:#CAD3F5"> LookAhead </span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F"> 8.0f</span><span style="color:#939AB7">;</span><span style="color:#939AB7;font-style:italic">  // meters</span></span>
+<span class="line"><span style="color:#939AB7">[</span><span style="color:#EED49F;font-style:italic">Export</span><span style="color:#939AB7">]</span><span style="color:#C6A0F6"> public</span><span style="color:#C6A0F6"> float</span><span style="color:#CAD3F5"> FOV </span><span style="color:#8BD5CA">=</span><span style="color:#F5A97F"> 60</span><span style="color:#939AB7">;</span><span style="color:#939AB7;font-style:italic">          // degrees</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#C6A0F6">public</span><span style="color:#EED49F;font-style:italic"> ChaseCameraProperties</span><span style="color:#8AADF4;font-style:italic"> InterpolateTo</span><span style="color:#939AB7">(</span><span style="color:#EED49F;font-style:italic">ChaseCameraProperties</span><span style="color:#CAD3F5"> other</span><span style="color:#939AB7">,</span><span style="color:#C6A0F6"> float</span><span style="color:#CAD3F5"> t</span><span style="color:#939AB7">,</span><span style="color:#C6A0F6"> float</span><span style="color:#CAD3F5"> easing</span><span style="color:#939AB7">)</span></span></code></pre><p>and the camera holds two of them:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#939AB7">[</span><span style="color:#EED49F;font-style:italic">Export</span><span style="color:#939AB7">]</span><span style="color:#C6A0F6"> public</span><span style="color:#EED49F;font-style:italic"> Resource</span><span style="color:#CAD3F5"> PropertiesAtMinSpeed</span><span style="color:#939AB7">;</span></span>
+<span class="line"><span style="color:#939AB7">[</span><span style="color:#EED49F;font-style:italic">Export</span><span style="color:#939AB7">]</span><span style="color:#C6A0F6"> public</span><span style="color:#EED49F;font-style:italic"> Resource</span><span style="color:#CAD3F5"> PropertiesAtMaxSpeed</span><span style="color:#939AB7">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#C6A0F6">float</span><span style="color:#CAD3F5"> speedFactor </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> Mathf</span><span style="color:#8BD5CA">.</span><span style="color:#8AADF4;font-style:italic">Clamp</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">Mathf</span><span style="color:#8BD5CA">.</span><span style="color:#8AADF4;font-style:italic">InverseLerp</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">SpeedMin</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> SpeedMax</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> speed</span><span style="color:#939AB7">),</span><span style="color:#F5A97F"> 0</span><span style="color:#939AB7">,</span><span style="color:#F5A97F"> 1</span><span style="color:#939AB7">);</span></span>
+<span class="line"><span style="color:#C6A0F6">var</span><span style="color:#CAD3F5"> cameraProperties </span><span style="color:#8BD5CA">=</span><span style="color:#CAD3F5"> minSpeedProperties</span><span style="color:#8BD5CA">.</span><span style="color:#8AADF4;font-style:italic">InterpolateTo</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">maxSpeedProperties</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> speedFactor</span><span style="color:#939AB7">,</span><span style="color:#CAD3F5"> Easing</span><span style="color:#939AB7">);</span></span></code></pre><p>Describe the camera when the car is stopped. Describe it at a hundred kilometers per hour. Blend between them on actual speed.</p>
+<p>The reason this is better than four independent speed curves is that the two things being authored are both complete, coherent cameras that a person can look at and judge. Tuning &quot;how does distance vary with speed&quot; and &quot;how does FOV vary with speed&quot; separately means the interesting states are the ones in the middle, which nobody ever sees while editing. Two presets makes the endpoints the thing being designed, and every intermediate state is a blend of two states already approved.</p>
+<p>Four parameters moving together is also where the speed sensation comes from. A fast car gets a camera further back, lower to the ground, wider in FOV, and looking further ahead, and all four contribute. Any one alone reads as a bug.</p>
+<p>The blend curve is exposed rather than fixed:</p>
+<pre class="shiki catppuccin-macchiato" style="color:#cad3f5" tabindex="0"><code><span class="line"><span style="color:#939AB7">[</span><span style="color:#EED49F;font-style:italic">Export</span><span style="color:#939AB7">(</span><span style="color:#CAD3F5">PropertyHint</span><span style="color:#8BD5CA">.</span><span style="color:#CAD3F5">ExpEasing</span><span style="color:#939AB7">)]</span><span style="color:#C6A0F6"> public</span><span style="color:#C6A0F6"> float</span><span style="color:#CAD3F5"> Easing </span><span style="color:#8BD5CA">=</span><span style="color:#8BD5CA"> -</span><span style="color:#F5A97F">2.0f</span><span style="color:#939AB7">;</span></span></code></pre><p>Godot&#39;s exponential easing hint gives an editor widget that draws the curve, so the transition between the two cameras is tuned by dragging a shape.</p>
+<p>There&#39;s an earlier attempt in a neighboring file, entirely commented out, that had a <code>LagDistance</code> property and computed the movement rate from distance over that value. It also had a <code>CameraEase</code> helper that sorted its two inputs and flipped <code>t</code> accordingly, so the easing shape stayed the same whichever endpoint was larger. That&#39;s a real subtlety and it disappeared when the spring replaced the manual lag, because a spring has no such asymmetry.</p>
+<h2>What I&#39;d Change</h2>
+<p>The properties resources are typed as <code>Resource</code> rather than <code>ChaseCameraProperties</code>, so every use is preceded by a pattern match and silently does nothing when the cast fails. That&#39;s a Godot export limitation with known workarounds, and the current form means a mistyped asset produces a camera that sits still with no error.</p>
+<p>The spring integrates with explicit Euler, which is stable at these constants and will not stay stable if someone raises the spring force looking for a snappier camera. Semi-implicit integration is a one line change and removes the failure mode entirely.</p>
+<p>And there&#39;s no collision handling. The commented-out predecessor used <code>MoveAndCollide</code>, so the camera would have been pushed out of walls. The live version sets the position directly, which means the camera goes through geometry.</p>
+<h2>What Transfers</h2>
+<p>Separate where the camera should be from how it gets there. The rest position should be a pure function of the subject and some parameters, callable at any time with no side effects, and the lag should be the only thing holding state. Once they&#39;re apart, the smoothing can be changed without touching the framing, the framing can be changed without disturbing the feel, and both can be tested alone.</p>
+<p>Keep a way to take the camera out of the picture. Vehicle feel is produced by the vehicle and by the camera together, and a rigid camera is the cheapest way to hold one of them still while the other is tuned. It costs three lines and it decides whether the work is tuning one system or two.</p>
+<p>Author the endpoints, not the curves. Two complete configurations with a blend between them are easier to tune than the same number of independent parameter curves, because the things being judged are states somebody can actually look at.</p>
+<p>Interpolate an orientation as one thing. Correcting basis vectors independently produces a transform that isn&#39;t a rotation any more, and the failure is a slow shear rather than an obvious break.</p>
+<p>And when a function computes a value and then assigns over it, read to the end before deciding what it does. Both behaviors are usually live options, and the last write is the one in effect. I would have described that file as a smoothing camera for thirteen years, and it is one, with a rigid override left switched on underneath.</p>
+
+    </article>
+  </main>
+
+
+  <footer>
+    <span class="note"><span class="blink">&#9679;</span> New site in progress</span>
+    <span class="copy">&copy; 2026 Matt Edmondson</span>
+  </footer>
+
+</body>
+</html>

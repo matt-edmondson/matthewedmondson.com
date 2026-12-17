@@ -571,7 +571,7 @@
         <a class="post-tag" href="/#tag=infrastructure">infrastructure</a>
         <a class="post-tag" href="/#tag=archaeology">archaeology</a>
       </div>
-      <img class="post-hero" src="/assets-blog/three-hundred-files-a-socket-server-in-php-restarted-by-cron.jpg" alt="" width="1200" height="675" />
+      <img class="post-hero" src="/assets-blog/three-hundred-files-a-socket-server-in-php-restarted-by-cron.png" alt="" width="1200" height="675" />
 <p>The community site in this series had live chat. In 2008 that meant one of three things: a Java applet, a Flash client talking to a socket server, or polling an endpoint every few seconds and pretending.</p>
 <p>This one used sockets, and the server is 330 lines of PHP running as a long-lived process on shared hosting.</p>
 <h2>The Loop</h2>
@@ -638,8 +638,8 @@ rwxrwx---</code></pre>
 <h2>The Harness Came From a Softphone</h2>
 <p>The launcher does not run the chat server. It runs this:</p>
 <pre><code class="language-php">$cmd = &quot;php4 -q $version/softphone_daemon.php &gt; $version/log.txt &amp; echo \$!&quot;;</code></pre>
-<p>And the cron that starts the real daemons carries four commented-out entries above the live ones, for <code>softphone_daemon.php</code> in three directories called live, test and backup, and for a <code>call_control_daemon.php</code>.</p>
-<p>So the daemon framework, the lockfile handling, the launcher, and the health checker were written for a VoIP softphone with a live, test and backup deployment, and the chat server was fitted into it afterwards. The chat is the surviving user of infrastructure built for something else, and the <code>$version</code> directory variable in the launcher is a leftover of a deployment scheme the chat never used.</p>
+<p>And the cron that starts the real daemons carries four commented-out entries above the live ones, for <code>softphone_daemon.php</code> in three directories called live, test, and backup, and for a <code>call_control_daemon.php</code>.</p>
+<p>So the daemon framework, the lockfile handling, the launcher, and the health checker were written for a VoIP softphone with a live, test, and backup deployment, and the chat server was fitted into it afterwards. The chat is the surviving user of infrastructure built for something else, and the <code>$version</code> directory variable in the launcher is a leftover of a deployment scheme the chat never used.</p>
 <p>That is what this directory is really evidence of. The chat server got heartbeats, a pid-aware lockfile, and a restart story on its first day, because none of those were written for it.</p>
 <h2>What Transfers</h2>
 <p><strong>A non-blocking accept and a fixed-order loop is a real architecture.</strong> Seven named phases in a fixed sequence is easy to reason about and easy to instrument, and it is what an event loop looks like before the library exists. Reach for the platform&#39;s <code>select</code> if there is one, because the sleep is the part that does not scale.</p>

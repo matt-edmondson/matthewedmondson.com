@@ -607,7 +607,7 @@ WHERE currentLogin = '0000-00-00 00:00:00'
 AND lastVisit = '0000-00-00 00:00:00'
 AND joinDate &lt; DATE_SUB(NOW(), INTERVAL 24 HOUR)</code></pre>
 <p>Registered more than a day ago, never signed in, never visited. Rank 7.</p>
-<p>The observation underneath it is that a real person who goes to the trouble of registering comes back, and usually within a day. A script that registers to plant a profile link never does, because the registration was the whole point. That distinction takes no CAPTCHA, no email verification round trip and no heuristics on the content, and it costs one indexed query a day.</p>
+<p>The observation underneath it is that a real person who goes to the trouble of registering comes back, and usually within a day. A script that registers to plant a profile link never does, because the registration was the whole point. That distinction takes no CAPTCHA, no email verification round trip, and no heuristics on the content, and it costs one indexed query a day.</p>
 <p>It is also unfalsifiable from the account&#39;s side, which is what makes it good. There is nothing a spammer can do about it except sign in, and signing in is the behavior being asked for.</p>
 <p>Below that in the same file is a loop over a hardcoded list of blocked IP addresses, applying the same rank. That part has aged worse, since a static list of addresses is a permanent record of last year&#39;s spammers, but it costs nothing to keep.</p>
 <h2>Rank 7 Is a Ban, and Everything Depends on It</h2>
